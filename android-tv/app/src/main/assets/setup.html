@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, user-scalable=no">
+<title>Nimbus</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: grid; place-items: center; color: #f2f4fa; font: 18px/1.5 system-ui, sans-serif;
+    background: radial-gradient(ellipse 70% 60% at 50% 40%, #121a33, #0b1020);
+  }
+  form { width: 640px; display: grid; gap: 22px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 40px; font-weight: 800; letter-spacing: .01em; }
+  .brand svg { color: #7cc4ff; }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  label { display: grid; gap: 8px; color: #a7b0c8; font-size: 16px; }
+  input {
+    height: 60px; padding: 0 20px; border: 2px solid rgba(255,255,255,.2); border-radius: 12px; outline: none;
+    background: #0f1630; color: #f2f4fa; font: 24px system-ui, sans-serif;
+  }
+  input:focus { border-color: #fff; }
+  button {
+    justify-self: start; height: 56px; padding: 0 32px; border: 0; border-radius: 999px; cursor: pointer;
+    background: rgba(242,244,250,.16); color: #f2f4fa; font: 700 17px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase;
+  }
+  button:focus { outline: none; background: #f2f4fa; color: #0b1020; transform: scale(1.06); }
+  .error { margin: 0; color: #ffc9c9; }
+  .error:empty { display: none; }
+  .hint { margin: 0; color: #a7b0c8; font-size: 15px; }
+  code { color: #f2f4fa; }
+</style>
+</head>
+<body>
+<form>
+  <div class="brand"><svg width="54" height="40" viewBox="0 0 30 22" fill="currentColor" aria-hidden="true"><path d="M23.5 22H7a7 7 0 0 1-1-13.93A9 9 0 0 1 23.24 7 7.5 7.5 0 0 1 23.5 22Z"/></svg>Nimbus</div>
+  <h1>Adresse du serveur Nimbus</h1>
+  <p class="error" role="alert"></p>
+  <label>Adresse de Nimbus, ou ordinateur où il tourne avec son port<input type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://nimbus.spookiss.fr"></label>
+  <button type="submit">Se connecter</button>
+  <p class="hint"><code>nimbus.spookiss.fr</code> répond à la maison, et ailleurs une fois le VPN WireGuard activé.
+    Pour un Nimbus lancé sur un ordinateur (par exemple <code>192.168.1.14:3000</code>), mets <code>HOST=0.0.0.0</code> dans son <code>.env</code>
+    puis relance <code>npm start</code>. La touche Menu de la télécommande ramène ici.</p>
+</form>
+<script>
+  const app = window.NimbusTV;
+  const form = document.querySelector('form');
+  const input = form.querySelector('input');
+  const button = form.querySelector('button');
+  input.value = app ? app.server() : '';
+  if (location.hash.length > 1) {
+    form.querySelector('.error').textContent = `Nimbus ne répond pas à cette adresse (${decodeURIComponent(location.hash.slice(1))}).`;
+  }
+  form.onsubmit = (e) => { e.preventDefault(); app?.connect(input.value); };
+  // Two controls: up and down go from one to the other; OK on the field opens the keyboard (the app does it).
+  addEventListener('focusin', () => app?.editing(document.activeElement === input));
+  addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); button.focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); input.focus(); }
+  });
+  (location.hash.length > 1 ? button : input).focus();
+</script>
+</body>
+</html>

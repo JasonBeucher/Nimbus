@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'fr.spookiss.nimbus'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'fr.spookiss.nimbus'
+        minSdk 24
+        targetSdk 34
+        versionCode 3 // raise it with every new icon or banner, launchers cache them per version
+        versionName '1.2'
+        // Server opened at first launch: the Unraid instance behind Caddy, reachable at home or through the
+        // Freebox WireGuard VPN. Changed afterwards in the app (Menu key on the remote),
+        // or at build time: ./gradlew assembleDebug -PnimbusServer=http://192.168.1.14:3000
+        buildConfigField 'String', 'SERVER_URL', "\"${findProperty('nimbusServer') ?: 'https://nimbus.spookiss.fr'}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -1,0 +1,11 @@
+# Gradle and Android Studio output, and this machine's SDK path
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+# Preview stand-ins for the launcher page (never shipped)
+home/dev/
+# Copy of the app's previous logo, kept on disk and in the WTRMAX backup only
+app/ancien-logo/
