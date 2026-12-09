@@ -97,7 +97,24 @@ Testé avec RetroArch 1.22.2 (NES, Game Boy, Game Boy Color) ; DraStic, PPSSPP e
 
 Manette : croix ou stick pour se déplacer, A ou Start pour OK, B pour Retour (au début de la première rangée, puis
 on quitte), L1 et R1 pour la rangée précédente ou suivante. Dans RetroArch, les commandes tactiles se cachent dès
-qu'une manette est branchée.
+qu'une manette est branchée, et le joueur 1 a A sur A et B sur B (au lieu des positions Nintendo), menus compris.
+
+#### Steam Controller (modèle 2026, récepteur « Puck »)
+
+Sans Steam, le Steam Controller reste en « mode bureau » : le téléphone n'y voit qu'un clavier et une souris
+(A = Entrée, B = Échap, croix = flèches ; X, Y, gâchettes hautes et sticks n'envoient rien). `android-tv/console/steampad/`
+contient un petit service qui fait ce que fait le pilote de SDL : il lit la manette sur le récepteur USB, coupe le
+mode bureau et la présente à Android comme une vraie manette (disposition Xbox, deux sticks, gâchettes analogiques).
+Le bouton Steam ramène à l'accueil depuis n'importe quelle appli ; le bouton « … » ouvre le menu de RetroArch en jeu.
+Comme le service qui éteint l'écran, il tourne avec les droits du débogage : à relancer après chaque redémarrage du
+téléphone, téléphone joignable en adb.
+
+```bash
+android-tv/console/steampad/install.sh 192.168.1.122:5555
+```
+
+Son journal est dans `/data/local/tmp/nimbus-steampad.log` (« manette 1 connectée »). S'il est arrêté, débrancher et
+rebrancher le récepteur rend le mode bureau.
 
 ```bash
 cd android-tv
