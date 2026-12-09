@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'fr.spookiss.nimbus.home'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'fr.spookiss.nimbus.home'
+        minSdk 24
+        targetSdk 34
+        versionCode 3
+        versionName '1.2'
+        // Where the films of the Nimbus tile come from: ./gradlew :home:assembleDebug -PnimbusServer=http://192.168.1.14:3000
+        buildConfigField 'String', 'NIMBUS_URL', "\"${findProperty('nimbusServer') ?: 'https://nimbus.spookiss.fr'}\""
+        // OwnTube's recommended videos on its tile (the home screen pairs with it like the OwnTube TV app)
+        buildConfigField 'String', 'OWNTUBE_URL', "\"${findProperty('owntubeServer') ?: 'https://owntube.spookiss.fr'}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

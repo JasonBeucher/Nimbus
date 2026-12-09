@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+THESIS: A living-room home screen laid out like the Apple TV's, which the user pinned as the reference: the
+focused app owns the whole screen, a frosted dock carries the pinned apps, the other apps wait one row below.
+Its look stays the user's own: no Apple logo, icon or typeface; the tiles are the apps' real artwork.
+OWN-WORLD: full-bleed, bright artwork; frosted glass for the dock and the clock pill only; Figtree for text,
+Bricolage Grotesque for titles; 5:3 tiles, rounded, that grow and catch a soft sheen when focused.
+STORY: On waking, the TV shows what you were watching. Left/right changes app and the screen with it; up opens
+Nimbus's films full screen; OK opens; down scrolls to every app; Home always comes back here.
+FIRST VIEWPORT: full-bleed art; title logo top left; clock and avatar in a pill top right; a chevron above the
+dock when there is more to see; the frosted dock across the lower third; the next row's tiles peeking at the bottom.
+FORM: launcher with a content top shelf, structure pinned by the brief; the screen changing with the focus is the
+one authored moment.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Accueil</title>
+<link rel="stylesheet" href="home.css">
+</head>
+<body data-zone="dock">
+<div id="sky" aria-hidden="true">
+  <img class="art" alt=""><img class="art" alt="">
+  <div class="veil"></div>
+</div>
+
+<header class="status">
+  <time id="clock"></time>
+  <span class="me" aria-label="Profil">N</span>
+</header>
+
+<main id="stage">
+  <section id="shelf" aria-live="polite">
+    <div class="mark"><img class="logo" alt=""><h1 class="title"></h1></div>
+    <figure class="plate" aria-hidden="true"><img alt=""></figure>
+    <div class="details">
+      <p class="meta"></p>
+      <div class="progress" hidden><span></span></div>
+      <p class="summary"></p>
+      <p class="code"></p>
+      <div class="act"><span class="button" id="action"></span></div>
+    </div>
+    <div class="pager" aria-hidden="true"></div>
+  </section>
+
+  <div class="chevron" aria-hidden="true"><svg viewBox="0 0 40 14"><path d="M3 11 20 3l17 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+
+  <nav id="dock" aria-label="Applis épinglées">
+    <div class="glass"></div>
+    <div class="row"></div>
+  </nav>
+
+  <section id="all" aria-label="Toutes les applis"><div class="grid"></div></section>
+</main>
+
+<div id="toast" role="status"></div>
+<script src="home.js"></script>
+</body>
+</html>
