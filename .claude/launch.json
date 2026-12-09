@@ -6,6 +6,13 @@
       "runtimeExecutable": "env",
       "runtimeArgs": ["PORT=3001", "node", "--env-file=.env", "server.js"],
       "port": 3001
+    },
+    {
+      "name": "nimbus-tv",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["PORT=3000", "HOST=0.0.0.0", "node", "--env-file=.env", "server.js"],
+      "port": 3000,
+      "url": "http://localhost:3000"
     }
   ]
 }
