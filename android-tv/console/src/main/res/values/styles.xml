@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#0B1020</color>
+    <color name="periwinkle">#92AAFF</color>
+    <!-- The night colour from the first frame: no white flash before the page draws. -->
+    <style name="Console" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorAccent">@color/periwinkle</item>
+    </style>
+</resources>

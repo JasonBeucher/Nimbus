@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The games live in a shared folder, Console/ at the root of the phone's storage, that a computer can fill:
+         reading it on Android 11+ takes "all files" access, granted once over adb
+         (adb shell appops set fr.spookiss.nimbus.console MANAGE_EXTERNAL_STORAGE allow). -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" tools:ignore="ScopedStorage" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
+    <!-- Android 11+ only shows an app the packages it names: the emulators it starts, and the Play Store. -->
+    <queries>
+        <package android:name="com.retroarch" />
+        <package android:name="com.retroarch.aarch64" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="org.ppsspp.ppssppgold" />
+        <package android:name="com.dsemu.drastic" />
+        <package android:name="org.dolphinemu.dolphinemu" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="Console"
+        android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/banner"
+        android:theme="@style/Console"
+        android:requestLegacyExternalStorage="true"
+        android:supportsRtl="false">
+
+        <!-- configChanges: a controller or a keyboard coming and going must not reload the page. -->
+        <activity
+            android:name=".ConsoleActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Hands a game file to emulators that open content:// addresses (PPSSPP, Dolphin), read-only and only for
+             the file being played: no androidx FileProvider needed for that. -->
+        <provider
+            android:name=".GameFiles"
+            android:authorities="fr.spookiss.nimbus.console.games"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

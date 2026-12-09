@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'fr.spookiss.nimbus.console'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'fr.spookiss.nimbus.console'
+        minSdk 24
+        targetSdk 34
+        versionCode 1 // raise it with every new icon or banner, launchers cache them per version
+        versionName '1.0'
+    }
+
+    buildFeatures {
+        buildConfig true // BuildConfig.DEBUG turns WebView debugging on in debug builds
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
