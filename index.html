@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // Version TV: the Android TV app announces itself as "NimbusTV"; ?tv in the address tries it with a keyboard.
+  if (/\bNimbusTV\b/.test(navigator.userAgent) || new URLSearchParams(location.search).has('tv')) {
+    document.documentElement.classList.add('tv');
+    // Laid out 1280 px wide on any screen: everything is 1.5x larger on a 1080p TV, readable from the sofa.
+    document.querySelector('meta[name=viewport]').content = 'width=1280, user-scalable=no';
+  }
+</script>
 <title>Nimbus</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
@@ -21,7 +29,7 @@
   }
   @media (max-width: 1439px) { :root { --gutter: 58px; } }
   @media (max-width: 1023px) { :root { --gutter: 56px; } }
-  @media (max-width: 767px) { :root { --gutter: 20px; --gap: 12px; --radius: 8px; } }
+  @media (max-width: 767px) { :root { --gutter: 20px; --gap: 10px; --radius: 8px; } }
   * { box-sizing: border-box; }
   html { background: var(--bg); }
   body {
@@ -60,28 +68,34 @@
 
   main { padding-top: 88px; padding-bottom: 64px; }
 
-  /* Hero: 3:1 banner, the neighbours peek into the gutters */
+  /* Hero: desktop banner, mobile portrait; neighbours peek into the gutters. */
   .hero { position: relative; margin-bottom: 28px; overflow: hidden; }
   .hero-track {
-    --i: 0; display: flex; gap: var(--gap); padding: 0 var(--gutter);
-    transform: translateX(calc(var(--i) * (2 * var(--gutter) - 100% - var(--gap))));
-    transition: transform .6s ease;
+    display: flex; gap: var(--gap); padding: 0 var(--gutter);
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+    scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter);
   }
+  .hero-track::-webkit-scrollbar { display: none; }
   .slide {
-    position: relative; flex: 0 0 100%; aspect-ratio: 3 / 1; border-radius: 12px; overflow: hidden; background: var(--card);
+    position: relative; flex: 0 0 100%; min-width: 0; scroll-snap-align: center;
+    aspect-ratio: 3 / 1; border-radius: 12px; overflow: hidden; background: var(--card);
     opacity: .5; transition: opacity .6s ease;
   }
   .slide.active { opacity: 1; }
   .slide img.bg { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+  /* No button: the whole banner opens the title, whose name sits centred at the bottom. */
   .slide::after {
-    content: ""; position: absolute; inset: 0;
-    background: linear-gradient(90deg, rgba(11,16,32,.92) 0%, rgba(11,16,32,.55) 35%, transparent 65%);
+    content: ""; position: absolute; inset: 0; border-radius: inherit; transition: box-shadow .25s;
+    background: linear-gradient(0deg, rgba(11,16,32,.92) 0%, rgba(11,16,32,.5) 32%, transparent 60%);
   }
+  .slide:has(.slide-link:hover, .slide-link:focus-visible)::after { box-shadow: inset 0 0 0 3px rgba(249,249,249,.85); }
+  .slide-link:focus-visible { outline: none; }
   .slide .info {
-    position: absolute; z-index: 1; left: clamp(20px, 4vw, 64px); bottom: clamp(20px, 3vw, 48px);
-    width: min(42%, 520px); display: flex; flex-direction: column; gap: 14px;
+    position: absolute; z-index: 1; left: 0; right: 0; bottom: clamp(20px, 3vw, 48px); margin: 0 auto;
+    width: min(70%, 760px); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
   }
-  .slide .logo { max-width: 100%; max-height: clamp(56px, 8vw, 140px); object-fit: contain; object-position: left bottom; align-self: flex-start; }
+  .slide .logo { max-width: 100%; max-height: clamp(56px, 8vw, 140px); object-fit: contain; object-position: center bottom; }
+  .slide .meta { justify-content: center; }
   .slide h2 { margin: 0; font-size: clamp(24px, 3.4vw, 48px); line-height: 1.05; }
   .slide p { margin: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .meta { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
@@ -104,10 +118,11 @@
   .dots button[aria-selected="true"] { background: var(--text); width: 20px; border-radius: 4px; }
   @media (max-width: 1023px) { .slide p { display: none; } }
   @media (max-width: 767px) {
-    .slide { aspect-ratio: 16 / 9; border-radius: 10px; }
+    .hero { --gutter: 6.5vw; }
+    .slide { aspect-ratio: 3 / 4; border-radius: 10px; }
     .slide::after { background: linear-gradient(0deg, rgba(11,16,32,.95) 10%, transparent 70%); }
     .slide .info { width: auto; left: 16px; right: 16px; bottom: 16px; gap: 10px; }
-    .slide .meta { display: none; }
+    .slide .meta, .hero-arrow { display: none; }
     .btn { padding: 9px 16px; font-size: 12px; }
   }
 
@@ -131,7 +146,14 @@
   .shelf.large, .shelf.continue, .shelf.wide { --n: 5; }
   @media (max-width: 1439px) { .shelf { --n: 5; } .shelf.large, .shelf.continue, .shelf.wide { --n: 4; } }
   @media (max-width: 1023px) { .shelf { --n: 4; } .shelf.large, .shelf.continue, .shelf.wide { --n: 3; } .row h3 { font-size: 20px; } }
-  @media (max-width: 767px) { .shelf { --n: 3.2; } .shelf.large { --n: 2.2; } .shelf.continue, .shelf.wide { --n: 1.6; } .row h3 { font-size: 17px; } }
+  @media (max-width: 767px) {
+    /* Reference proportions: three small posters, one large poster plus a preview,
+       and a landscape card taking a little over half the screen. */
+    .shelf { --n: 3.1; }
+    .shelf.large { --n: 1.35; }
+    .shelf.continue, .shelf.wide { --n: 1.55; }
+    .row h3 { font-size: 17px; }
+  }
   .row-arrow {
     position: absolute; top: calc(35px + var(--pad-y)); bottom: calc(var(--pad-y) + 4px); width: var(--gutter); z-index: 3; border: 0; cursor: pointer;
     background: rgba(11,16,32,.6); display: grid; place-items: center; opacity: 0; transition: opacity .2s;
@@ -167,7 +189,8 @@
   .card:hover .play, .card:focus-visible .play { opacity: 1; }
   .cw-meta { padding: 10px 2px 0; font-size: 13px; }
   .cw-meta .left { color: var(--muted); font-size: 12px; }
-  .cw-meta .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cw-meta .t { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cw-meta a:hover, .cw-meta a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
   .cw-meta .s { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cw-meta .t2 { font-size: 15px; font-weight: 700; line-height: 1.3; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .cw-meta .badge { font-size: 10px; padding: 0 4px; margin-right: 6px; }
@@ -254,6 +277,10 @@
   .t10 .card { flex: 1; min-width: 0; aspect-ratio: 2 / 3; z-index: 1; }
   .t10:hover .card, .t10:focus-visible .card { transform: scale(1.05); box-shadow: 0 18px 36px rgba(0,0,0,.6); }
   .t10:hover .card::before, .t10:focus-visible .card::before { border-color: rgba(249,249,249,.85); }
+  @media (max-width: 767px), (hover: none), (pointer: coarse) {
+    .card:hover, .t10:hover .card { transform: none; box-shadow: 0 8px 20px rgba(0,0,0,.35); outline-color: transparent; }
+    .t10:hover .card::before { border-color: transparent; }
+  }
   .t10:focus-visible { outline: none; }
   .search-pill {
     display: flex; align-items: center; gap: 8px; margin-left: auto; width: min(340px, 100%); height: 42px; padding: 0 8px 0 14px;
@@ -307,6 +334,15 @@
   .watched-btn:hover { background: rgba(255,255,255,.25); }
   .watched-btn[aria-pressed="true"] { background: var(--text); color: var(--bg); }
   .watched-btn:disabled { opacity: .6; cursor: progress; }
+  .rate-wrap { position: relative; }
+  .rate-pop { position: absolute; top: calc(100% + 8px); left: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 10px 24px rgba(0,0,0,.5); z-index: 4; animation: rate-in .18s ease; }
+  .rate-pop[hidden] { display: none; }
+  .rate-title { font-size: 12px; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; }
+  .rate-chips { display: flex; gap: 4px; }
+  .rate-chips button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: var(--text); font: 600 13px Figtree, sans-serif; cursor: pointer; transition: background .15s, transform .15s; }
+  .rate-chips button:hover { background: rgba(124,196,255,.18); transform: translateY(-1px); }
+  .rate-chips button[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  @keyframes rate-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
   .detail-msg { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
   .detail-msg:empty { display: none; }
   /* Downloads (Radarr/Sonarr) under the header actions: same quiet language as the "Il reste" bar, no panel. */
@@ -431,10 +467,9 @@
     .facts { grid-template-columns: 1fr; }
   }
 
-  /* Hero: the whole banner opens the detail page; the button still plays */
+  /* Hero: the whole banner opens the detail page */
   .slide-link { position: absolute; inset: 0; z-index: 1; }
   .slide .info { z-index: 2; pointer-events: none; }
-  .slide .info .btn { pointer-events: auto; }
 
   .genre span {
     position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: 8px; text-align: center;
@@ -615,6 +650,9 @@
   body.playing main { padding: 0; }
   .player { position: fixed; inset: 0; z-index: 30; background: #000; }
   .player video { width: 100%; height: 100%; display: block; }
+  @media (hover: hover) and (pointer: fine) {
+    .player video::-webkit-media-controls-fullscreen-button { display: none; }
+  }
   .player .top {
     position: absolute; inset: 0 0 auto; padding: 20px var(--gutter) 60px; display: flex; align-items: center; gap: 16px;
     background: linear-gradient(rgba(0,0,0,.75), transparent); transition: opacity .4s; pointer-events: none;
@@ -627,31 +665,286 @@
   .player .t { font-family: "Bricolage Grotesque", Figtree, sans-serif; font-size: clamp(16px, 1.6vw, 22px); font-weight: 600; }
   .player .s { color: var(--muted); font-size: 14px; }
 
-  .player .tracks-btn { margin-left: auto; background: none; border: 0; cursor: pointer; padding: 8px; border-radius: 8px; display: grid; }
-  .player .tracks-btn:hover, .player .tracks-btn[aria-expanded="true"] { background: rgba(255,255,255,.15); }
-  .player .tracks {
-    position: absolute; top: 76px; right: var(--gutter); z-index: 2; display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 24px;
-    max-width: calc(100vw - 2 * var(--gutter)); max-height: calc(100vh - 160px); overflow: auto;
-    padding: 20px; background: rgba(18, 26, 51, .96); border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.6);
-  }
-  .player .tracks[hidden] { display: none; }
-  .player .tracks h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-  .player .tracks p { margin: 0; color: var(--muted); }
-  .player .tracks .mode { grid-column: 1 / -1; font-size: 12px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 12px; }
-  .player .next-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; border-radius: 8px; font-weight: 600; background: rgba(255,255,255,.12); }
+  .player .top { z-index: 2; }
+  .player .actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .player .pbtn { background: none; border: 0; cursor: pointer; padding: 8px; border-radius: 8px; display: grid; color: #fff; }
+  .player .pbtn:hover, .player .pbtn[aria-expanded="true"] { background: rgba(255,255,255,.15); }
+  .player .next-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; margin-right: 6px; border-radius: 8px; font-weight: 600; background: rgba(255,255,255,.12); }
   .player .next-btn:hover { background: rgba(255,255,255,.22); }
   .player .next-btn svg { width: 20px; height: 20px; }
-  .player .next-btn + .tracks-btn { margin-left: 0; }
-  .player .tracks button { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--muted); }
-  .player .tracks button:hover { background: rgba(255,255,255,.08); color: var(--text); }
-  .player .tracks button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
-  .player .tracks button:disabled { opacity: .5; cursor: progress; }
-  @media (max-width: 720px) { .player .tracks { grid-template-columns: 1fr; left: var(--gutter); } }
-  video::cue { font-family: Figtree, sans-serif; background: rgba(0,0,0,.55); }
+  /* Skip the intro: over the picture, above the browser's (or the remote's) bar, whether the bars show or not. */
+  .player .skip-btn {
+    position: absolute; right: var(--gutter); bottom: 96px; z-index: 2; display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 14px 11px 20px; border: 1px solid rgba(255,255,255,.55); border-radius: 10px; cursor: pointer;
+    background: rgba(11, 16, 32, .72); color: #fff; font: 600 16px Figtree, sans-serif;
+    box-shadow: 0 10px 30px -8px rgba(0,0,0,.6); animation: skip-in .35s cubic-bezier(.16,1,.3,1);
+  }
+  .player .skip-btn[hidden], .player.syncing .skip-btn { display: none; }
+  .player .skip-btn:hover { background: var(--text); border-color: var(--text); color: var(--bg); }
+  @keyframes skip-in { from { opacity: 0; transform: translateY(10px); } }
+  @media (max-width: 767px) { .player .skip-btn { right: 16px; bottom: 72px; font-size: 15px; } }
+
+  /* Subtitles: drawn by Nimbus over the picture (size, style, resync), raised above whatever covers the bottom. */
+  .subs {
+    position: absolute; left: 6%; right: 6%; bottom: max(64px, 8vh); z-index: 1; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: .12em; text-align: center; white-space: pre-line;
+    font: 600 calc(clamp(15px, min(3.4vh, 5vw), 52px) * var(--sub-size, 1)) / 1.32 Figtree, system-ui, sans-serif; color: var(--sub-color, #fff);
+    transition: translate .3s cubic-bezier(.16,1,.3,1);
+  }
+  .subs span, .subs-demo span { padding: .04em .32em; border-radius: .16em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .sub-box span { background: rgba(0,0,0,.72); }
+  .sub-shadow span { text-shadow: 0 .05em .08em rgba(0,0,0,.95), 0 0 .35em rgba(0,0,0,.85), 0 0 .9em rgba(0,0,0,.5); }
+  .sub-outline span {
+    text-shadow: .05em 0 #000, -.05em 0 #000, 0 .05em #000, 0 -.05em #000, .035em .035em #000, -.035em .035em #000,
+      .035em -.035em #000, -.035em -.035em #000, 0 .08em .2em rgba(0,0,0,.6);
+  }
+  .tv .player:not(.idle):not(.syncing) .subs { translate: 0 -84px; }
+  .player.syncing .subs { translate: 0 calc(max(64px, 8vh) - var(--dock, 240px) - 36px); }
+
+  .osd {
+    position: absolute; top: 28px; left: 50%; translate: -50% -6px; z-index: 4; padding: 8px 18px; border-radius: 999px; pointer-events: none;
+    background: rgba(18, 26, 51, .92); box-shadow: 0 10px 30px rgba(0,0,0,.5); font-weight: 600; font-variant-numeric: tabular-nums;
+    opacity: 0; transition: opacity .2s, translate .2s;
+  }
+  .osd.on { opacity: 1; translate: -50% 0; }
+
+  /* Playback settings: a main page, then one page per setting, like the panels of the TV apps. */
+  .pset {
+    position: absolute; top: 76px; right: var(--gutter); z-index: 3; width: 360px; max-width: calc(100vw - 2 * var(--gutter));
+    max-height: calc(100vh - 100px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 8px;
+    border-radius: 14px; background: rgba(18, 26, 51, .94); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px -12px rgba(0,0,0,.8);
+    transform-origin: top right; animation: pset-in .22s cubic-bezier(.16,1,.3,1);
+  }
+  .pset[hidden], .sync[hidden] { display: none; }
+  @keyframes pset-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+  .pset-page.fwd { animation: pset-page .26s cubic-bezier(.16,1,.3,1); --from: 22px; }
+  .pset-page.bwd { animation: pset-page .26s cubic-bezier(.16,1,.3,1); --from: -22px; }
+  @keyframes pset-page { from { opacity: 0; transform: translateX(var(--from)); } }
+  .pset-head { display: flex; align-items: center; gap: 4px; min-height: 46px; padding: 2px 8px 8px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .pset-head h3 { margin: 0; font: 600 17px/1.2 "Bricolage Grotesque", Figtree, sans-serif; }
+  .pset-back { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -4px; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; }
+  .pset-back:hover { background: rgba(255,255,255,.1); }
+  .pset-row, .pset-opt {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 9px 10px 9px 12px; border: 0; border-radius: 9px;
+    background: none; color: var(--text); text-align: left; cursor: pointer; font-size: 15px; line-height: 1.25;
+  }
+  .pset-row:hover:not(:disabled), .pset-opt:hover:not(:disabled) { background: rgba(255,255,255,.07); }
+  .pset-row .ico { flex: none; display: grid; color: var(--muted); }
+  .pset .lbl { flex: 1; min-width: 0; }
+  .pset .lbl small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+  .pset .val { flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
+  .pset .val.on { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pset-row > svg:last-child { flex: none; margin-right: -2px; color: var(--muted); }
+  .pset-row:disabled { cursor: default; color: var(--muted); }
+  .pset-row:disabled .ico, .pset-row:disabled > svg:last-child { opacity: .45; }
+  .pset-opt { color: #d6dbe8; }
+  .pset-opt .chk { flex: none; display: grid; width: 20px; color: var(--accent); }
+  .pset-opt[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+  .pset-opt:disabled { cursor: progress; }
+  .pset-opt.busy .chk::before {
+    content: ""; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(124,196,255,.25); border-top-color: var(--accent);
+    animation: pset-spin .7s linear infinite;
+  }
+  .pset-opt.busy .chk svg { display: none; }
+  .pset-remote .lbl { overflow-wrap: anywhere; }
+  .pset-remote .lbl small { font-weight: 400; }
+  @keyframes pset-spin { to { rotate: 360deg; } }
+  .pset hr { margin: 6px 4px; border: 0; border-top: 1px solid rgba(255,255,255,.08); }
+  .pset-note { margin: 8px 12px 6px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  .pset-foot { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; padding: 12px 12px 6px; border-top: 1px solid rgba(255,255,255,.08); font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  .pset-foot::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; translate: 0 -1px; background: var(--dot, var(--accent)); }
+  .pset-foot b { color: var(--text); font-weight: 600; }
+  .pset-foot.direct { --dot: #a4d8be; }
+  .pset-foot.transcode { --dot: #ffd08a; }
+  .pset-field { padding: 6px 8px 12px; }
+  .pset-field h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .pset .seg { display: flex; width: 100%; background: rgba(255,255,255,.07); }
+  .pset .seg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 6px 8px; line-height: 1; }
+  .pset .seg button:not([aria-pressed="true"]):hover { background: rgba(255,255,255,.08); }
+  .pset .swatch { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+  .pset-preview {
+    display: grid; place-items: end center; height: 112px; margin: 2px 4px 10px; padding: 0 12px 14px; border-radius: 10px; overflow: hidden;
+    background: radial-gradient(120% 90% at 72% 100%, #f3c58f 0%, #c77c5c 26%, transparent 58%), linear-gradient(#5c7cad, #2a3a63 62%, #1a2340);
+  }
+  .subs-demo { text-align: center; font: 600 calc(17px * var(--sub-size, 1)) / 1.3 Figtree, system-ui, sans-serif; color: var(--sub-color, #fff); }
+  @media (max-width: 720px) { .pset { left: var(--gutter); width: auto; top: 68px; } }
+
+  /* Subtitle resync: a strip where the lines (below) slide against the voices heard (above), "now" in the middle. */
+  .sync {
+    position: absolute; left: 50%; bottom: 20px; z-index: 3; translate: -50% 0; width: min(1180px, calc(100% - 2 * var(--gutter)));
+    padding: 18px 22px 20px; border-radius: 16px; background: rgba(18, 26, 51, .94);
+    -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px -12px rgba(0,0,0,.8);
+    animation: sync-in .3s cubic-bezier(.16,1,.3,1);
+  }
+  @keyframes sync-in { from { opacity: 0; transform: translateY(18px); } }
+  .player.syncing .top, .player.syncing .tv-bar { opacity: 0; visibility: hidden; }
+  .sync-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  .sync-head > div:first-child { flex: 1; min-width: 0; }
+  .sync-head h3 { margin: 0 0 3px; font: 600 18px/1.2 "Bricolage Grotesque", Figtree, sans-serif; }
+  .sync-head p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .sync-actions { display: flex; gap: 8px; }
+  .sync-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; height: 40px; padding: 0 14px;
+    border: 0; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--text); cursor: pointer;
+    font: 600 14px Figtree, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; transition: background-color .15s;
+  }
+  .sync-btn:hover { background: rgba(255,255,255,.2); }
+  .sync-btn.primary { background: var(--text); color: var(--bg); }
+  .sync-btn.primary:hover { background: #fff; }
+  .sync-btn.round-icon { width: 40px; padding: 0; }
+  .sync-btn:disabled { opacity: .4; cursor: default; }
+
+  .sync-tl {
+    position: relative; height: 116px; border-radius: 10px; background: rgba(0,0,0,.3); overflow: hidden;
+    cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  }
+  .sync-tl.grabbing, .sync-tl.grabbing .sync-cue { cursor: grabbing; }
+  /* Both ends fade out; the left one leaves room for the lane names. */
+  .sync-tl { --fade: linear-gradient(90deg, transparent 0 104px, #000 180px, #000 calc(100% - 60px), transparent); }
+  .sync-tl canvas, .sync-cues { position: absolute; left: 0; width: 100%; -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+  .sync-tl canvas { top: 0; height: 100%; }
+  .sync-cues { top: 64px; height: 38px; }
+  .sync-cue {
+    position: absolute; top: 0; left: 0; height: 100%; padding: 0 10px; border-radius: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    background: rgba(124,196,255,.15); box-shadow: inset 2px 0 0 var(--accent); color: #cfe3ff; font-size: 13px; line-height: 38px; cursor: pointer;
+    transition: background-color .15s;
+  }
+  .sync-cue:hover { background: rgba(124,196,255,.28); }
+  .sync-cue.now { background: rgba(124,196,255,.34); color: #fff; }
+  .sync-cue.hit { animation: sync-hit .5s ease-out; }
+  @keyframes sync-hit { from { box-shadow: inset 2px 0 0 var(--accent), 0 0 0 3px rgba(124,196,255,.7); } }
+  .sync-now { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: var(--accent); box-shadow: 0 0 12px rgba(124,196,255,.7); pointer-events: none; }
+  .sync-now::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--accent); border-bottom: 0; }
+  .sync-lane { position: absolute; left: 14px; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); pointer-events: none; }
+  .sync-lane.voice { top: 26px; }
+  .sync-lane.lines { top: 76px; }
+  .sync-empty { position: absolute; top: 22px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12.5px; color: rgba(167,176,200,.75); pointer-events: none; }
+  .sync-empty span { padding: 3px 10px; border-radius: 999px; background: rgba(11,16,32,.75); }
+
+  .sync-ctrl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 16px; }
+  .sync-play { display: flex; gap: 8px; }
+  .sync-nudge { display: flex; align-items: center; gap: 8px; }
+  .sync-val { display: grid; justify-items: center; min-width: 150px; padding: 0 10px; }
+  .sync-val b { font: 800 28px/1.1 "Bricolage Grotesque", Figtree, sans-serif; font-variant-numeric: tabular-nums; transition: color .2s; }
+  .sync-val.on b { color: var(--accent); }
+  .sync-val small { font-size: 12.5px; color: var(--muted); }
+  .sync-keys { justify-self: end; margin: 0; font-size: 12.5px; color: var(--muted); }
+  .sync-keys kbd { display: inline-block; min-width: 22px; padding: 1px 6px; margin: 0 1px; border-radius: 5px; background: rgba(255,255,255,.1); font: 600 12px Figtree, sans-serif; text-align: center; color: var(--text); }
+  @media (max-width: 860px) {
+    .sync { bottom: 12px; padding: 14px 14px 16px; }
+    .sync-head { flex-wrap: wrap; row-gap: 10px; }
+    .sync-head > div:first-child { flex-basis: 100%; }
+    .sync-head h3 { font-size: 16px; }
+    .sync-actions { margin-left: auto; }
+    .sync-head p, .sync-keys, .sync-lane { display: none; }
+    .sync-tl { --fade: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+    .sync-ctrl { grid-template-columns: 1fr; justify-items: center; }
+    .sync-nudge { order: -1; gap: 6px; }
+    .sync-val { min-width: 88px; padding: 0 2px; }
+    .sync-val b { font-size: 21px; }
+    .sync-nudge .sync-btn { height: 36px; min-width: 0; padding: 0 9px; font-size: 13px; }
+  }
 
   .skeleton { background: linear-gradient(90deg, var(--card) 0%, var(--bg-2) 50%, var(--card) 100%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
   @keyframes shimmer { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+  /* ---- Version TV: remote only (arrows, OK, Back), seen from the sofa. Laid out 1280 px wide (see the head);
+     the 64 px gutter is 5 % of the width, clear of the TV's overscan. Moving the focus is done by tv.js. ---- */
+  .tv { --gutter: 64px; --gap: 18px; }
+  .tv body { font-size: 16px; }
+  .tv :focus, .tv :focus-visible { outline: none; }
+  /* Plain white ring for anything without a focus look of its own. */
+  .tv :is(a, button, input, select, textarea, summary, [tabindex]):focus { outline: 3px solid #fff; outline-offset: 4px; }
+  .tv .hero-arrow, .tv .row-arrow, .tv .row h3 .see-all { display: none; }
+
+  .tv header { position: absolute; height: 88px; background: none; }
+  .tv header.solid { background: none; backdrop-filter: none; }
+  .tv .brand { padding: 6px 14px; margin-left: -14px; border-radius: 999px; }
+  .tv nav { gap: 6px; }
+  .tv nav a { padding: 8px 16px; border: 0; border-radius: 999px; font-size: 14px; }
+  .tv nav a[aria-current="page"] { color: var(--text); box-shadow: inset 0 0 0 2px rgba(242,244,250,.35); }
+  .tv :is(nav a, .brand):focus { background: var(--text); color: var(--bg); outline: none; }
+
+  /* Focus = white fill, dark text, a little larger: the one thing that must be seen from 3 m. */
+  .tv .btn { background: rgba(242,244,250,.16); color: var(--text); transition: transform .15s ease; }
+  .tv :is(.btn, .watched-btn, .round, .nb-ideas button, .nb-new, .nb-retry, .pset-row, .pset-opt, .pset-back, .sync-btn):focus {
+    background: var(--text); color: var(--bg); border-color: var(--text); outline: none; transform: scale(1.06); box-shadow: 0 10px 28px rgba(0,0,0,.5);
+  }
+  .tv :is(.watched-btn, .round, .nb-ideas button) { transition: transform .15s ease; }
+  .tv :is(.seg button, .chips button):focus { outline: 3px solid #fff; outline-offset: 2px; }
+  .tv .slide:has(.slide-link:focus)::after { box-shadow: inset 0 0 0 4px rgba(249,249,249,.9); } /* the banner as a whole is focused */
+  .tv .slide-link:focus { outline: none; }
+
+  .tv .shelf { position: relative; scroll-snap-type: none; } /* tv.js scrolls rows itself, to the focused card */
+  .tv .card:focus, .tv .t10:focus .card { transform: scale(1.06); box-shadow: 0 18px 36px rgba(0,0,0,.6); outline: 3px solid rgba(249,249,249,.9); outline-offset: 3px; }
+  .tv .t10:focus { outline: none; }
+  .tv .card:focus .play { opacity: 1; }
+  .tv .more-tile {
+    display: grid; place-items: center; aspect-ratio: 2 / 3; text-align: center; font: 700 17px/1.3 Figtree, sans-serif; color: #dbdcde;
+    background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 2px rgba(255,255,255,.14);
+  }
+  .tv .more-tile::after { content: "›"; display: block; font-size: 40px; line-height: 1; }
+  .tv .top10 > .more-tile { flex-basis: calc(var(--slot) * .62); align-self: flex-end; }
+  /* The TV box repaints the page on its slow CPU for anything but a move or a fade, at ~30 frames a second:
+     only the zoom is animated, the ring, shadow and fill switch at once, and cards at rest lose their faint
+     shadow, which cost raster time on every scroll. */
+  .tv :is(.card, .shelf > .card, .grid > a.card, .grid > a.t10) { transition: transform .2s ease; }
+  .tv :where(.card) { box-shadow: none; }
+  .tv .slide::after, .tv nav a { transition: none; }
+  /* Rows far from the screen are neither laid out nor painted, which made every frame redo the whole page.
+     They clip what overflows them, so the space under a row is inside it: room for the focused card's shadow. */
+  .tv .row { content-visibility: auto; contain-intrinsic-size: auto 400px; padding-bottom: clamp(24px, 3vw, 40px); margin-bottom: 0; }
+
+  .tv .meta, .tv .detail-head .meta { font-size: 15px; }
+  .tv .cw-meta { font-size: 15px; }
+  .tv :is(.cw-meta .s, .cw-meta .left, .nb-availability) { font-size: 13px; }
+  .tv .ep-sum { font-size: 15px; }
+  .tv .tabs { gap: 12px; margin-left: calc(var(--gutter) - 14px); }
+  .tv .tabs button { padding: 8px 14px; border-bottom: 0; border-radius: 8px 8px 0 0; font-size: 18px; }
+  .tv .tabs button[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--text); }
+  .tv .tabs button:focus { background: var(--text); color: var(--bg); box-shadow: none; border-radius: 8px; outline: none; }
+  .tv .ask:focus { background: #24305a; }
+  .tv .pick:has(input:focus) { box-shadow: inset 0 0 0 3px #fff; }
+  .tv .pick input:focus { outline: none; }
+
+  /* Glass bends the page through SVG filters: far too heavy for a TV box, a plain tint reads as well. */
+  .tv :is(.glass, .nb-orb) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tv .glass { background: rgba(30, 41, 74, .9); }
+  .tv .nb .nb-composer { background: rgba(20, 28, 56, .96); }
+
+  /* Player: no browser controls on TV; a bar driven by the remote instead (tv.js). */
+  .tv .player .top { padding-top: 32px; }
+  .tv .player :is(.back, .pbtn, .next-btn):focus { background: rgba(255,255,255,.22); }
+  .tv .player .skip-btn { bottom: 150px; padding: 14px 18px 14px 26px; font-size: 20px; }
+  .tv .player .skip-btn:focus { background: var(--text); border-color: var(--text); color: var(--bg); outline: none; }
+  .tv .pset { width: 420px; }
+  /* Blurring the moving film behind them drops frames on a TV box (measured on the Freebox Pop): a plain tint instead. */
+  .tv :is(.pset, .sync) { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 26, 51, .97); }
+  .tv .pset :is(.pset-row, .pset-opt, .pset-back):focus { transform: none; box-shadow: none; } /* inside a scrolling panel: filled, not enlarged */
+  .tv .pset-opt:focus .chk, .tv .pset-row:focus :is(.ico, .val, svg) { color: inherit; }
+  .tv .sync-tl:focus { outline: 3px solid #fff; outline-offset: 3px; }
+  .tv-bar {
+    position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 22px;
+    padding: 90px var(--gutter) 44px; background: linear-gradient(transparent, rgba(0,0,0,.85)); transition: opacity .4s;
+  }
+  .player.idle .tv-bar { opacity: 0; }
+  .tv-pp { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.16); }
+  .tv-seek { --pos: 0%; --buf: 0%; position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); transition: height .15s; }
+  .tv .tv-seek:focus { height: 10px; outline: none; }
+  .tv-seek b, .tv-seek i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; }
+  .tv-seek b { width: var(--buf); background: rgba(255,255,255,.3); }
+  .tv-seek i { width: var(--pos); background: var(--accent); }
+  .tv-seek span { position: absolute; top: 50%; left: var(--pos); width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); opacity: 0; transition: opacity .15s; }
+  .tv-seek:focus span { opacity: 1; }
+  .tv-seek output {
+    position: absolute; bottom: 24px; left: var(--pos); translate: -50% 0; padding: 4px 10px; border-radius: 6px;
+    background: rgba(0,0,0,.75); font: 600 17px Figtree, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .tv-seek output:empty { display: none; }
+  .tv-time { flex: none; min-width: 170px; text-align: right; font-size: 17px; font-variant-numeric: tabular-nums; color: #dbdcde; }
 </style>
 </head>
 <body>
@@ -690,6 +983,12 @@
 
 <script>
 const $view = document.getElementById('view');
+const TV = document.documentElement.classList.contains('tv'); // remote-driven version, see tv.js
+// A TV box decodes pictures on a slow CPU and keeps few of them in memory: there, cards ask for the size
+// they are shown at (posters 216-275 px wide, landscape cards 275, at 1.5x) rather than the computer's.
+const fit = (src, w) => (TV && src?.startsWith('/img?') ? src.replace(/([?&]w=)\d+/, `$1${w}`) : src);
+const fitPoster = (src, w) => (TV && w <= 360 ? fit(src, w)?.replace('/t/p/w500/', '/t/p/w342/') : fit(src, w)); // TMDB's sizes
+const SIZE = { poster: 360, discover: 360, top10: 360, large: 440, continue: 480, wide: 480, tile: 480 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const meta = (i) => [i.year, i.genres.slice(0, 2).join(', ')].filter(Boolean).join(' • ');
 const chevron = (d) => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" aria-hidden="true"><path d="${d === 'l' ? 'm15 5-7 7 7 7' : 'm9 5 7 7-7 7'}"/></svg>`;
@@ -698,10 +997,13 @@ const ext = '';
 let heroTimer;
 let leavePlayer = () => {};
 let leaveDownloads = () => {};
-addEventListener('scroll', () => document.getElementById('top').classList.toggle('solid', scrollY > 20), { passive: true });
+let routeRevision = 0, playerReturn = null;
+// Not on TV, where the bar never changes look: reading scrollY recomputes the layout, on every frame of a scroll.
+if (!TV) addEventListener('scroll', () => document.getElementById('top').classList.toggle('solid', scrollY > 20), { passive: true });
 addEventListener('hashchange', route);
 
-async function route() {
+async function route(event) {
+  const revision = ++routeRevision;
   clearInterval(heroTimer);
   leavePlayer();
   leaveDownloads();
@@ -721,7 +1023,21 @@ async function route() {
   if (page === 'reglages') return renderSettings();
   if (path === 'nimbus') return renderNimbus(query);
   if (path === 'decouvrir') return renderDiscover(query);
-  if (page.startsWith('lecture/')) return renderPlayer(page.slice('lecture/'.length));
+  if (page.startsWith('lecture/')) {
+    // Browser history can contain another site or an earlier episode. Remember the
+    // actual Nimbus page that opened playback, including across a reload.
+    const hash = location.hash;
+    const saved = history.state?.nimbusPlayer;
+    const old = event?.oldURL ? new URL(event.oldURL) : null;
+    const previous = old && old.origin === location.origin && old.pathname === location.pathname && old.search === location.search
+      ? old.hash || '#/' : null;
+    playerReturn = saved?.hash === hash ? saved
+      : previous && !previous.startsWith('#/lecture/') ? { hash, href: previous, back: true }
+      : { hash, href: playerReturn?.href || null, back: false };
+    history.replaceState({ ...history.state, nimbusPlayer: playerReturn }, '');
+    return renderPlayer(page.slice('lecture/'.length), revision, playerReturn);
+  }
+  playerReturn = null;
   if (page.startsWith('titre/')) return renderDetail(`/api/item/${encodeURIComponent(page.slice('titre/'.length))}`);
   const disc = page.match(/^decouvrir\/(movie|tv)\/(\d+)$/);
   if (disc) return renderDetail(`/api/discover/item/${disc[1]}/${disc[2]}`);
@@ -730,10 +1046,12 @@ async function route() {
     const res = await fetch(`/api/home?view=${page}`);
     if (!res.ok) throw new Error((await res.json()).error);
     const data = await res.json();
+    if (revision !== routeRevision) return;
     $view.innerHTML = hero(data.hero) + data.rows.map(row).join('');
     wire();
-    if (!document.createElement('video').canPlayType('application/vnd.apple.mpegurl')) (window.requestIdleCallback || setTimeout)(() => loadHls().catch(() => {}));
+    if (TV || !document.createElement('video').canPlayType('application/vnd.apple.mpegurl')) (window.requestIdleCallback || setTimeout)(() => loadHls().catch(() => {}));
   } catch (e) {
+    if (revision !== routeRevision) return;
     $view.innerHTML = `<div class="state">Impossible de joindre Jellyfin.<br><small>${esc(e.message)}</small></div>`;
   }
 }
@@ -743,14 +1061,11 @@ function hero(items) {
   const slides = items.map((i, n) => `
     <div class="slide${n ? '' : ' active'}" role="tabpanel" aria-hidden="${!!n}">
       <img class="bg" src="${i.art}" alt="" ${n ? 'loading="lazy"' : 'fetchpriority="high"'}>
-      <a class="slide-link" href="${i.discover ? i.href : `#/titre/${i.key}`}" tabindex="-1" aria-hidden="true"></a>
+      <a class="slide-link" href="${i.discover ? i.href : `#/titre/${i.key}`}" tabindex="${n ? -1 : 0}" aria-label="${esc(i.title)}"></a>
       <div class="info">
         ${i.logo ? `<img class="logo" src="${i.logo}" alt="${esc(i.title)}">` : `<h2>${esc(i.title)}</h2>`}
         <div class="meta">${i.rating ? `<span class="badge">${esc(i.rating)}</span>` : ''}<span>${esc(meta(i))}</span></div>
         <p>${esc(i.summary)}</p>
-        ${i.discover
-          ? `<a class="btn" href="${i.href}" tabindex="${n ? -1 : 0}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Plus d'infos</a>`
-          : `<a class="btn" href="#/lecture/${i.key}" ${ext} tabindex="${n ? -1 : 0}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>Regarder</a>`}
       </div>
     </div>`).join('');
   const dots = items.map((_, n) => `<button role="tab" aria-label="${n + 1} sur ${items.length}" aria-selected="${!n}"></button>`).join('');
@@ -764,37 +1079,38 @@ function hero(items) {
 
 function card(i, style, n10, availability = false) {
   if (['poster', 'large', 'discover', 'top10'].includes(style)) peekItems.set(i.href, i);
+  const w = SIZE[style] || 480;
   if (style === 'top10') {
     return `<a class="t10" href="${i.href}" aria-label="${n10}. ${esc([i.title, i.year].filter(Boolean).join(', '))}, pas dans ta médiathèque">
-      <span class="rank" aria-hidden="true">${n10}</span><span class="card"><img src="${i.poster}" alt="" loading="lazy">${i.requested ? '<span class="chip">Demandé</span>' : ''}</span></a>`;
+      <span class="rank" aria-hidden="true">${n10}</span><span class="card"><img src="${fitPoster(i.poster, w)}" alt="" loading="lazy">${i.requested ? '<span class="chip">Demandé</span>' : ''}</span></a>`;
   }
   if (style === 'discover') {
     return `<a class="card" href="${i.href}" aria-label="${esc([i.title, i.year].filter(Boolean).join(', '))}, pas dans ta médiathèque">
-      <img src="${i.poster}" alt="" loading="lazy">${i.requested ? '<span class="chip">Demandé</span>' : ''}</a>`;
+      <img src="${fitPoster(i.poster, w)}" alt="" loading="lazy">${i.requested ? '<span class="chip">Demandé</span>' : ''}</a>`;
   }
   const label = esc([i.title, i.subtitle, meta(i)].filter(Boolean).join(', '));
-  const pic = (src) => (src ? `<img src="${src}" alt="" loading="lazy">` : `<span class="fallback">${esc(i.title)}</span>`);
-  const tag = `<span class="tag">${i.logo ? `<img src="${i.logo}" alt="">` : esc(i.title)}</span>`;
+  const pic = (src, poster) => (src ? `<img src="${poster ? fitPoster(src, w) : fit(src, w)}" alt="" loading="lazy">` : `<span class="fallback">${esc(i.title)}</span>`);
+  const tag = `<span class="tag">${i.logo ? `<img src="${fit(i.logo, 300)}" alt="">` : esc(i.title)}</span>`;
   // Landscape cards prefer art with the title on it; plain art gets the logo (or the name) laid over it.
   const src = i.thumb || i.still || i.art || i.poster;
   if (style === 'tile') return `<a class="card" href="${i.href}" ${ext} aria-label="${label}">${pic(src)}${i.thumb || !src ? '' : tag}</a>`;
   if (style === 'wide') {
     const status = i.discover ? (i.requested ? 'Déjà demandé' : 'À découvrir · hors médiathèque') : 'Dans ta médiathèque';
     return `<div><a class="card" href="${i.href}" ${ext} aria-label="${label}${availability ? `, ${status}` : ''}">${pic(src)}${i.thumb || !src ? '' : tag}</a>
-      <div class="cw-meta"><div class="t2">${esc(i.title)}</div><div class="s">${i.rating ? `<span class="badge">${esc(i.rating)}</span>` : ''}${esc(meta(i))}</div>${availability ? `<div class="nb-availability${i.discover ? '' : ' available'}">${status}</div>` : ''}</div></div>`;
+      <div class="cw-meta"><a class="t2" href="${i.detailHref || i.href}">${esc(i.title)}</a><div class="s">${i.rating ? `<span class="badge">${esc(i.rating)}</span>` : ''}${esc(meta(i))}</div>${availability ? `<div class="nb-availability${i.discover ? '' : ' available'}">${status}</div>` : ''}</div></div>`;
   }
   if (style === 'continue') {
     return `<div>
-      <a class="card" href="#/lecture/${i.key}" ${ext} aria-label="Reprendre ${label}">${pic(src)}${i.thumb || !src ? '' : tag}
+      <a class="card" href="#/lecture/${i.key}" ${ext} aria-label="${i.upNext ? 'Lire le prochain épisode de' : 'Reprendre'} ${label}">${pic(src)}${i.thumb || !src ? '' : tag}
         <span class="play"><svg width="44" height="44" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#fff"/><path d="M15 12v16l13-8z" fill="#0b1020"/></svg></span>
         ${i.progress ? `<span class="progress"><i style="width:${Math.round(i.progress * 100)}%"></i></span>` : ''}
       </a>
-      <div class="cw-meta">${i.remaining ? `<div class="left">Il reste ${fmt(i.remaining)}</div>` : ''}<div class="t">${esc(i.title)}</div><div class="s">${esc(i.subtitle || meta(i))}</div></div>
+      <div class="cw-meta">${i.upNext ? '<div class="left">Prochain épisode</div>' : i.remaining ? `<div class="left">Il reste ${fmt(i.remaining)}</div>` : ''}<a class="t" href="${i.detailHref || i.href}">${esc(i.title)}</a><div class="s">${esc(i.subtitle || meta(i))}</div></div>
     </div>`;
   }
   // Posters already show the title, so nothing is written over them, not even on hover;
   // the few without one (flagged by the server) get the logo, or the name.
-  return `<a class="card" href="${i.href}" ${ext} aria-label="${label}">${pic(i.poster)}${i.textless && i.poster ? tag : ''}</a>`;
+  return `<a class="card" href="${i.href}" ${ext} aria-label="${label}">${pic(i.poster, true)}${i.textless && i.poster ? tag : ''}</a>`;
 }
 
 const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
@@ -803,7 +1119,7 @@ function row(r) {
   return `<section class="row" aria-label="${esc(r.title)}">
     <h3>${esc(r.title)}${r.more ? `<a class="see-all" href="${r.more}">Voir tout<span class="sr-only"> : ${esc(r.title)}</span></a>` : ''}</h3>
     <button class="row-arrow prev" aria-label="Défiler à gauche" disabled>${chevron('l')}</button>
-    <div class="shelf ${r.style}">${r.html ?? r.items.map((i, n) => card(i, r.style, n + 1)).join('')}</div>
+    <div class="shelf ${r.style}">${r.html ?? r.items.map((i, n) => card(i, r.style, n + 1)).join('')}${TV && r.more ? `<a class="card more-tile" href="${r.more}" aria-label="Voir tout : ${esc(r.title)}">Voir tout</a>` : ''}</div>
     <button class="row-arrow next" aria-label="Défiler à droite">${chevron('r')}</button>
   </section>`;
 }
@@ -828,27 +1144,64 @@ function wire() {
   const slides = h.querySelectorAll('.slide');
   const dots = h.querySelectorAll('.dots button');
   let cur = 0;
+  let aim = null; // the slide a scroll started here is heading to
   const track = h.querySelector('.hero-track');
-  const go = (n) => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const activate = (n) => {
     cur = (n + slides.length) % slides.length;
-    track.style.setProperty('--i', cur);
     slides.forEach((s, k) => {
       s.classList.toggle('active', k === cur);
       s.setAttribute('aria-hidden', k !== cur);
-      s.querySelector('.btn').tabIndex = k === cur ? 0 : -1;
+      s.querySelector('.slide-link').tabIndex = k === cur ? 0 : -1;
     });
     dots.forEach((d, k) => d.setAttribute('aria-selected', k === cur));
   };
+  // The slides scroll (a swipe on a phone). Arrows, dots, autoplay and the remote scroll to one
+  // and make it the active one at once, so the focus can move onto it straight away.
+  const go = (n) => {
+    activate(n);
+    const left = slides[cur].getBoundingClientRect().left - track.getBoundingClientRect().left
+      + track.scrollLeft - parseFloat(getComputedStyle(track).paddingLeft);
+    aim = Math.abs(left - track.scrollLeft) > 1 ? cur : null;
+    track.scrollTo({ left, behavior: reduced ? 'instant' : 'smooth' });
+  };
+  // A focused slide stays put, or it would slide away from under the focus.
+  const held = () => !!document.activeElement?.matches('.slide-link') && h.contains(document.activeElement);
   const restart = () => {
     clearInterval(heroTimer);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) heroTimer = setInterval(() => go(cur + 1), 7000);
+    if (!reduced && !held()) heroTimer = setInterval(() => go(cur + 1), 7000);
   };
   h.querySelector('.prev').onclick = () => { go(cur - 1); restart(); };
   h.querySelector('.next').onclick = () => { go(cur + 1); restart(); };
   dots.forEach((d, k) => (d.onclick = () => { go(k); restart(); }));
+  track.addEventListener('scroll', () => {
+    const step = slides[0].offsetWidth + parseFloat(getComputedStyle(track).columnGap);
+    const at = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / step)));
+    if (aim != null) {
+      if (at !== aim) return; // passing over the slides between here and there
+      aim = null;
+    }
+    if (at !== cur) activate(at);
+    restart();
+  }, { passive: true });
+  // A swipe or the wheel takes over from a scroll started here.
+  track.addEventListener('scrollend', () => { aim = null; }, { passive: true });
+  track.addEventListener('wheel', () => { aim = null; }, { passive: true });
+  track.addEventListener('pointerdown', () => { aim = null; clearInterval(heroTimer); }, { passive: true });
+  track.addEventListener('pointerup', restart, { passive: true });
+  track.addEventListener('pointercancel', restart, { passive: true });
   h.addEventListener('mouseenter', () => clearInterval(heroTimer));
   h.addEventListener('mouseleave', restart);
-  restart();
+  h.addEventListener('focusin', () => held() && clearInterval(heroTimer));
+  h.addEventListener('focusout', (e) => !h.contains(e.relatedTarget) && restart());
+  h.step = (d) => go(cur + d); // the remote's left/right on the banner (tv.js)
+  // Out of sight, the banner stops turning: each turn decodes a full-width picture, which a TV box feels.
+  const seen = new IntersectionObserver(([e]) => {
+    if (!h.isConnected) seen.disconnect();
+    else if (e.isIntersecting) restart();
+    else clearInterval(heroTimer);
+  });
+  seen.observe(h);
 }
 
 let hlsLib;
@@ -861,70 +1214,218 @@ const loadHls = () => (hlsLib ??= new Promise((ok, ko) => {
 }));
 
 // What this browser decodes without help, so Jellyfin copies instead of converting.
-const caps = (() => {
+let caps = (() => {
   const mse = (t) => { try { return window.MediaSource?.isTypeSupported(t) || document.createElement('video').canPlayType(t) === 'probably'; } catch { return false; } };
   return Object.entries({
     hevc: 'video/mp4; codecs="hvc1.1.6.L120.90"', av1: 'video/mp4; codecs="av01.0.08M.08"', vp9: 'video/mp4; codecs="vp09.00.10.08"',
     ac3: 'audio/mp4; codecs="ac-3"', eac3: 'audio/mp4; codecs="ec-3"', opus: 'audio/mp4; codecs="opus"', flac: 'audio/mp4; codecs="flac"',
   }).filter(([, t]) => mse(t)).map(([k]) => k).concat(matchMedia('(dynamic-range: high)').matches ? ['hdr'] : []).join(',');
 })();
-// Remembered audio/subtitle languages, per browser (a convenience: losing it just means Jellyfin defaults).
-const langPrefs = {
-  get() { try { return JSON.parse(localStorage.getItem('nimbus.lang')) || {}; } catch { return {}; } },
-  set(v) { try { localStorage.setItem('nimbus.lang', JSON.stringify(v)); } catch {} },
-};
+// A TV box may decode a codec in software only (AV1 on the Freebox Pop): far too slow for a film.
+// On TV only hardware decoding counts, and Jellyfin converts the rest.
+if (TV && navigator.mediaCapabilities) {
+  const probe = { hevc: 'hvc1.1.6.L120.90', av1: 'av01.0.08M.08', vp9: 'vp09.00.10.08' };
+  Promise.all(Object.entries(probe).map(([k, codec]) => navigator.mediaCapabilities.decodingInfo({
+    type: 'media-source', video: { contentType: `video/mp4; codecs="${codec}"`, width: 1920, height: 1080, bitrate: 20_000_000, framerate: 24 },
+  }).then((r) => !r.powerEfficient && k, () => false)))
+    .then((slow) => { caps = caps.split(',').filter((c) => !slow.includes(c)).join(','); });
+}
+// Player preferences, per browser (a convenience: losing them just means defaults).
+const stored = (key) => ({
+  get() { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } },
+  set(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} },
+});
+const playPrefs = stored('nimbus.lang'); // { alang, slang, sublang, q, skip }: playback and subtitle search preferences
+const subLook = stored('nimbus.sublook'); // { size, style, color }
+const subShifts = stored('nimbus.subshift'); // { 'item:stream': seconds }, the latest resyncs
 
-async function renderPlayer(id) {
+// Text subtitles are read here and drawn by the page (size, style, resync): the video has no <track>.
+function parseVtt(text) {
+  const time = (t) => t.replace(',', '.').split(':').reduce((a, b) => a * 60 + parseFloat(b), 0);
+  const cues = [];
+  for (const block of text.replace(/\r/g, '').split(/\n{2,}/)) {
+    const lines = block.split('\n');
+    const at = lines.findIndex((l) => l.includes('-->'));
+    const m = at >= 0 && lines[at].match(/([\d:.,]+)\s*-->\s*([\d:.,]+)/);
+    if (!m) continue;
+    const s = time(m[1]), e = time(m[2]), body = lines.slice(at + 1).join('\n').trim();
+    if (body && e > s) cues.push({ s, e, text: body });
+  }
+  return cues.sort((a, b) => a.s - b.s);
+}
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '‎', rlm: '‏' };
+const unescapeVtt = (s) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (m, k) => {
+  if (k[0] !== '#') return ENTITIES[k.toLowerCase()] ?? m;
+  const n = /x/i.test(k[1]) ? parseInt(k.slice(2), 16) : Number(k.slice(1));
+  return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+});
+// A cue as text nodes only: <i>, <b> and <u> are kept; voices, classes, fonts and {\an8} lose their markup.
+function cueNode(text) {
+  const root = document.createElement('span');
+  const stack = [root];
+  text.replace(/\{\\[^}]*\}/g, '').split(/(<[^>]*>)/).forEach((part, k) => {
+    if (k % 2 === 0) return part && stack.at(-1).append(unescapeVtt(part));
+    const tag = part.match(/^<(\/?)([ibu])\b/i);
+    if (!tag) return;
+    if (tag[1]) { if (stack.length > 1) stack.pop(); }
+    else stack.push(stack.at(-1).appendChild(document.createElement(tag[2].toLowerCase())));
+  });
+  return root;
+}
+// Index of the last cue starting at or before t (cues are sorted by start).
+const cueAt = (cues, t) => {
+  let lo = 0, hi = cues.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (cues[m].s <= t) lo = m + 1; else hi = m; }
+  return lo - 1;
+};
+const secs = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace(/0$/, '').replace('.', ',')} s`;
+
+const pIcon = (d, size = 22, w = 1.9) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const PI = {
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  cc: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17.5 10.2a2.3 2.3 0 1 0 0 3.6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  quality: '<path d="M5 19v-4M10 19v-8M15 19V8M20 19V4"/>',
+  audio: '<path d="M4 9.5h3l5-4v13l-5-4H4z"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.8 6.3a8.5 8.5 0 0 1 0 11.4"/>',
+  speed: '<path d="M4.2 17.5a9 9 0 1 1 15.6 0"/><path d="m12 14 4.5-4.5"/>',
+  sync: '<path d="M3.5 8.5h11M9.5 15.5h11"/><path d="m17.5 5.5 3 3-3 3M6.5 12.5l-3 3 3 3"/>',
+  look: '<path d="M4 6.5h10M9 6.5V19M14.5 12h6M17.5 12v7"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  unfull: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  next: '<path d="m9.5 6 6 6-6 6"/>',
+  prev: '<path d="m14.5 6-6 6 6 6"/>',
+  play: '<path d="M7.5 5v14l11.5-7z" fill="currentColor"/>',
+  pause: '<path d="M8 5.5v13M16 5.5v13" stroke-width="3.4"/>',
+  replay: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/>',
+  skip: '<path d="m4.5 6 7 6-7 6M12.5 6l7 6-7 6"/>',
+};
+const SKIP_LABEL = { intro: 'Passer l’intro', recap: 'Passer le résumé' };
+const SKIP_DONE = { intro: 'Intro passée', recap: 'Résumé passé' };
+const SKIP_NAME = { intro: 'intro', recap: 'résumé' };
+const lasting = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${String(s % 60).padStart(2, '0')}` : ''}`);
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const speedName = (r) => (r === 1 ? 'Normale' : `${String(r).replace('.', ',')}×`);
+const SUB_SIZES = { s: ['Petite', 0.8], m: ['Moyenne', 1], l: ['Grande', 1.25], xl: ['Très grande', 1.55] };
+const SUB_STYLES = { box: 'Fond', shadow: 'Ombre', outline: 'Contour' };
+const SUB_COLORS = { white: ['Blanc', '#ffffff'], yellow: ['Jaune', '#ffe14d'] };
+const SUB_LANGUAGES = { fra: 'Français', eng: 'Anglais', spa: 'Espagnol', deu: 'Allemand', ita: 'Italien', por: 'Portugais', nld: 'Néerlandais', jpn: 'Japonais', kor: 'Coréen', zho: 'Chinois', ara: 'Arabe', rus: 'Russe' };
+
+async function renderPlayer(id, revision, returnTo) {
   $view.innerHTML = `<div class="state">Chargement…</div>`;
   const getInfo = async (extra = {}) => {
-    const { alang, slang } = langPrefs.get();
-    const qs = new URLSearchParams(Object.entries({ caps, alang, slang, ...extra }).filter(([, v]) => v != null && v !== ''));
+    const { alang, slang, q } = playPrefs.get();
+    const qs = new URLSearchParams(Object.entries({ caps, alang, slang, q, ...extra }).filter(([, v]) => v != null && v !== ''));
     const res = await fetch(`/api/play/${encodeURIComponent(id)}?${qs}`);
     if (!res.ok) throw new Error((await res.json()).error);
     return res.json();
   };
+  const remember = (v) => playPrefs.set({ ...playPrefs.get(), ...v });
   let info;
   try {
     info = await getInfo();
   } catch (e) {
+    if (revision !== routeRevision) return;
     $view.innerHTML = `<div class="state">Lecture impossible.<br><small>${esc(e.message)}</small><br><br><a class="btn" href="#/">Retour</a></div>`;
     return;
   }
+  if (revision !== routeRevision) return;
 
+  const topIcon = (d) => pIcon(d, 26, 2);
   $view.innerHTML = `<div class="player">
-    <video controls autoplay playsinline crossorigin="anonymous"></video>
+    <video ${TV ? '' : 'controls controlslist="nofullscreen noplaybackrate"'} autoplay playsinline crossorigin="anonymous"></video>
+    <div class="subs" aria-hidden="true"></div>
+    <button class="skip-btn" hidden></button>
     <div class="top">
       <button class="back" aria-label="Retour">${chevron('l')}</button>
       <div><div class="t">${esc(info.title)}</div>${info.subtitle ? `<div class="s">${esc(info.subtitle)}</div>` : ''}</div>
-      ${info.next ? `<a class="next-btn" href="#/lecture/${info.next}">Épisode suivant ${chevron('r')}</a>` : ''}
-      <button class="tracks-btn" aria-label="Audio et sous-titres" aria-expanded="false" aria-controls="tracks">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17.5 10.2a2.3 2.3 0 1 0 0 3.6"/></svg>
-      </button>
+      <div class="actions">
+        ${info.next ? `<a class="next-btn" href="#/lecture/${info.next}">Épisode suivant ${chevron('r')}</a>` : ''}
+        <button class="pbtn" data-open="subs" aria-label="Sous-titres" title="Sous-titres" aria-haspopup="dialog" aria-expanded="false" aria-controls="pset">${topIcon(PI.cc)}</button>
+        <button class="pbtn" data-open="main" aria-label="Paramètres de lecture" title="Paramètres de lecture" aria-haspopup="dialog" aria-expanded="false" aria-controls="pset">${topIcon(PI.gear)}</button>
+        ${TV ? '' : `<button class="pbtn fs-btn" aria-label="Plein écran" title="Plein écran (F)">${topIcon(PI.full)}</button>`}
+      </div>
     </div>
-    <div class="tracks" id="tracks" hidden></div>
+    <div class="pset" id="pset" role="dialog" aria-label="Paramètres de lecture" hidden></div>
+    <div class="sync" role="dialog" aria-label="Synchroniser les sous-titres" hidden>
+      <div class="sync-head">
+        <div>
+          <h3>Synchroniser les sous-titres</h3>
+          <p>${TV ? 'Décale les répliques avec ◀ et ▶ jusqu’à ce qu’elles tombent avec les voix.'
+            : 'Fais glisser les répliques sous les voix, ou clique sur celle que tu entends au moment où elle est dite.'}</p>
+        </div>
+        <div class="sync-actions">
+          <button class="sync-btn" data-act="reset">Réinitialiser</button>
+          <button class="sync-btn primary" data-act="done">Terminé</button>
+        </div>
+      </div>
+      <div class="sync-tl" role="slider" tabindex="0" aria-label="Décalage des sous-titres" aria-valuemin="-600" aria-valuemax="600">
+        <canvas aria-hidden="true"></canvas>
+        <div class="sync-cues"></div>
+        <span class="sync-lane voice">Voix</span><span class="sync-lane lines">Répliques</span>
+        <p class="sync-empty"><span>Chargement des voix…</span></p>
+        <div class="sync-now"></div>
+      </div>
+      <div class="sync-ctrl">
+        <div class="sync-play">
+          <button class="sync-btn round-icon" data-act="play"></button>
+          <button class="sync-btn" data-act="back" aria-label="Revenir 5 secondes en arrière">${pIcon(PI.replay, 18)}5 s</button>
+        </div>
+        <div class="sync-nudge">
+          <button class="sync-btn" data-nudge="-1" aria-label="Sous-titres 1 seconde plus tôt">−1 s</button>
+          <button class="sync-btn" data-nudge="-0.1" aria-label="Sous-titres 0,1 seconde plus tôt">−0,1</button>
+          <output class="sync-val"><b></b><small></small></output>
+          <button class="sync-btn" data-nudge="0.1" aria-label="Sous-titres 0,1 seconde plus tard">+0,1</button>
+          <button class="sync-btn" data-nudge="1" aria-label="Sous-titres 1 seconde plus tard">+1 s</button>
+        </div>
+        <p class="sync-keys">${TV ? '' : 'Pendant la lecture : <kbd>G</kbd> <kbd>H</kbd>'}</p>
+      </div>
+    </div>
+    <div class="osd" role="status"></div>
   </div>`;
   const player = $view.querySelector('.player');
   const video = player.querySelector('video');
-  const panel = player.querySelector('.tracks');
-  const btn = player.querySelector('.tracks-btn');
-  player.querySelector('.back').onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/'));
+  const subsEl = player.querySelector('.subs');
+  const pset = player.querySelector('.pset');
+  const dock = player.querySelector('.sync');
+  const osd = player.querySelector('.osd');
+  const opens = [...player.querySelectorAll('[data-open]')];
+  let leaving = false;
+  player.querySelector('.back').onclick = () => {
+    if (leaving) return;
+    leaving = true;
+    leavePlayer();
+    if (returnTo.back) history.back();
+    else location.replace(returnTo.href || info.detailHref || '#/');
+  };
+  const nextEpisode = () => {
+    const hash = `#/lecture/${info.next}`;
+    history.replaceState({ ...history.state, nimbusPlayer: { ...returnTo, hash } }, '');
+    location.replace(hash);
+  };
+  player.querySelector('.next-btn')?.addEventListener('click', (e) => { e.preventDefault(); nextEpisode(); });
+
+  let toastT;
+  const toast = (msg) => {
+    osd.textContent = msg;
+    osd.classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => osd.classList.remove('on'), 1500);
+  };
 
   let hls;
   async function attach(at) {
+    if (playerLeft) return;
     hls?.destroy();
     hls = null;
-    video.querySelectorAll('track').forEach((t) => t.remove());
-    for (const s of info.subs.filter((s) => s.vtt)) {
-      const t = Object.assign(document.createElement('track'), { kind: 'subtitles', src: s.vtt, label: s.label, srclang: s.lang.slice(0, 2) });
-      t.dataset.index = s.index;
-      video.append(t);
-    }
-    showText();
-    if (info.mode === 'direct' || video.canPlayType('application/vnd.apple.mpegurl')) {
+    // TV: hls.js whenever MSE is there, rather than the WebView's own HLS which hands off to Android's player.
+    const nativeHls = video.canPlayType('application/vnd.apple.mpegurl') && !(TV && window.MediaSource);
+    if (info.mode === 'direct' || nativeHls) {
       video.src = info.src;
-      video.addEventListener('loadedmetadata', () => (video.currentTime = at), { once: true });
+      video.addEventListener('loadedmetadata', () => { if (!playerLeft) video.currentTime = at; }, { once: true });
     } else {
       const Hls = await loadHls();
+      if (playerLeft) return;
       hls = new Hls({ startPosition: at, startFragPrefetch: true, maxBufferLength: 60, backBufferLength: 30 });
       hls.loadSource(info.src);
       hls.attachMedia(video);
@@ -932,64 +1433,647 @@ async function renderPlayer(id) {
     }
     video.play().catch(() => {});
   }
-  // Only the chosen text track is shown; burned-in (image) subtitles have no <track>.
-  const showText = () => [...video.textTracks].forEach((tt, k) => {
-    tt.mode = String(info.sub) === video.querySelectorAll('track')[k]?.dataset.index ? 'showing' : 'disabled';
+
+  // ---- Subtitles: text ones drawn over the picture; image ones (PGS, DVD) are burned in by Jellyfin ----
+  const vtts = new Map(); // address -> cues, so switching back is instant
+  let cues = [], cueKey = '', shift = 0, painted = null;
+  const look = { size: 'm', style: 'box', color: 'white', ...subLook.get() };
+  for (const [k, list, d] of [['size', SUB_SIZES, 'm'], ['style', SUB_STYLES, 'box'], ['color', SUB_COLORS, 'white']]) {
+    if (!Object.hasOwn(list, look[k])) look[k] = d;
+  }
+  const lookVars = () => `--sub-size:${SUB_SIZES[look.size][1]};--sub-color:${SUB_COLORS[look.color][1]}`;
+  const applyLook = () => { subsEl.className = `subs sub-${look.style}`; subsEl.style.cssText = lookVars(); };
+  applyLook();
+  const curSub = () => info.subs.find((s) => s.index === info.sub);
+  const textSub = () => (curSub()?.vtt ? curSub() : null);
+
+  async function loadSubs() {
+    const s = textSub();
+    const key = s ? `${info.id}:${s.index}` : '';
+    if (key === cueKey) return;
+    clearTimeout(saveT);
+    persist(); // the resync of the subtitles being left
+    cueKey = key;
+    cues = [];
+    painted = null;
+    shift = Number(key && subShifts.get()[key]) || 0;
+    paintSubs();
+    if (!s) return closeSync();
+    try {
+      if (!vtts.has(s.vtt)) {
+        const res = await fetch(s.vtt);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        vtts.set(s.vtt, parseVtt(await res.text()));
+      }
+      if (cueKey !== key) return;
+      cues = vtts.get(s.vtt);
+      painted = null;
+      kick();
+    } catch (e) {
+      console.error('Sous-titres', e);
+      if (cueKey === key) toast('Sous-titres indisponibles');
+    }
+  }
+  function paintSubs() {
+    const t = video.currentTime - shift;
+    const on = [];
+    for (let k = cueAt(cues, t); k >= 0 && on.length < 4 && t - cues[k].s < 60; k--) if (cues[k].e > t) on.unshift(k);
+    const key = on.join();
+    if (key === painted) return;
+    painted = key;
+    subsEl.replaceChildren(...on.map((k) => {
+      const line = document.createElement('div');
+      line.append(cueNode(cues[k].text));
+      return line;
+    }));
+  }
+  // Every frame while it plays (timeupdate is only 4 times a second: too coarse for a resync to the tenth).
+  let raf = 0;
+  const frame = () => {
+    raf = 0;
+    paintSubs();
+    if (!dock.hidden) drawSync();
+    if (!video.paused || !dock.hidden) raf = requestAnimationFrame(frame);
+  };
+  const kick = () => { raf ||= requestAnimationFrame(frame); };
+  ['play', 'playing', 'seeked', 'timeupdate', 'loadeddata'].forEach((t) => video.addEventListener(t, kick));
+
+  // ---- Intros and recaps: a button while one plays, or skipped at once if so chosen ----
+  const skipBtn = player.querySelector('.skip-btn');
+  const autoSkip = () => playPrefs.get().skip === 'auto';
+  const autoSkipped = new Set(); // skipped once on their own: going back into one plays it, with the button
+  let skipSeg = null;
+  function checkSkip() {
+    const t = video.currentTime;
+    const seg = (info.segments || []).find((s) => t >= s.start && t < s.end - 1) || null;
+    if (seg && autoSkip() && !autoSkipped.has(seg.start)) {
+      autoSkipped.add(seg.start);
+      video.currentTime = seg.end;
+      return toast(SKIP_DONE[seg.kind]);
+    }
+    if (seg?.start === skipSeg?.start) return;
+    const focused = document.activeElement === skipBtn;
+    skipSeg = seg;
+    skipBtn.hidden = !seg;
+    if (seg) {
+      skipBtn.innerHTML = `${SKIP_LABEL[seg.kind]}${pIcon(PI.skip, 20, 2.2)}`;
+      // TV: OK skips, as in the streaming apps, unless the remote is busy elsewhere in the player.
+      if (TV && (document.activeElement === document.body || document.activeElement?.matches('.tv-seek'))) skipBtn.focus({ preventScroll: true });
+    } else if (focused) (player.querySelector('.tv-seek') || video).focus({ preventScroll: true });
+  }
+  skipBtn.onclick = () => { if (skipSeg) video.currentTime = skipSeg.end; };
+  video.addEventListener('timeupdate', checkSkip);
+  video.addEventListener('seeked', checkSkip);
+
+  // ---- Playback settings: a main page, one page per setting ----
+  let page = 'main', opener = null;
+  const qualityNow = () => info.qualities.find((x) => x.key === info.quality) || info.qualities[0];
+  const val = (v, on = false) => (v ? `<span class="val${on ? ' on' : ''}">${esc(v)}</span>` : '');
+  const row = (go, ico, label, value = '', attrs = '') =>
+    `<button class="pset-row" data-go="${go}" ${attrs}><span class="ico">${pIcon(PI[ico])}</span><span class="lbl">${label}</span>${value}${pIcon(PI.next, 18)}</button>`;
+  const opt = (kind, value, label, on, detail = '') =>
+    `<button class="pset-opt" data-kind="${kind}" data-value="${value}" aria-pressed="${on}"><span class="chk">${on ? pIcon(PI.check, 20, 2.2) : ''}</span><span class="lbl">${esc(label)}</span>${val(detail)}</button>`;
+  const head = (title, back = 'main') =>
+    `<div class="pset-head"><button class="pset-back" data-go="${back}" aria-label="Retour${back === 'subs' ? ' aux sous-titres' : back === 'external' ? ' à la recherche' : ' aux paramètres'}">${pIcon(PI.prev, 20, 2.2)}</button><h3>${title}</h3></div>`;
+  const seg = (kind, title, entries) => `<div class="pset-field"><h4 id="seg-${kind}">${title}</h4>
+    <div class="seg" role="group" aria-labelledby="seg-${kind}">${entries.map(([value, inner, label]) =>
+      `<button data-kind="${kind}" data-value="${value}" aria-pressed="${look[kind] === value}"${label ? ` aria-label="${label}"` : ''}>${inner}</button>`).join('')}</div></div>`;
+  function modeLine() {
+    const s = curSub(), q = qualityNow();
+    const why = info.quality !== 'auto' ? `Jellyfin convertit la vidéo en ${q.label} à ${q.detail}`
+      : s && !s.vtt ? 'Jellyfin convertit la vidéo pour incruster les sous-titres dans l’image'
+      : 'Jellyfin convertit la vidéo, illisible telle quelle par cet appareil';
+    const [name, text] = {
+      direct: ['Lecture directe', 'le fichier est lu tel quel'],
+      remux: ['Image d’origine', 'Jellyfin réemballe la vidéo sans la convertir'],
+      transcode: ['Conversion', why],
+    }[info.mode];
+    return `<p class="pset-foot ${info.mode}"><span><b>${name}</b> · ${esc(text)}</span></p>`;
+  }
+  const PAGES = {
+    main() {
+      const s = curSub(), q = qualityNow();
+      const audio = info.audios.find((a) => a.index === info.audio);
+      const why = !s ? 'Choisis d’abord des sous-titres' : !s.vtt ? 'Impossible avec des sous-titres incrustés' : '';
+      return `<div class="pset-head"><h3>Paramètres de lecture</h3></div>
+        ${row('quality', 'quality', 'Qualité', val(q.key === 'auto' ? q.label : `${q.label} · ${q.detail}`))}
+        ${row('audio', 'audio', 'Audio', val(audio?.label || 'Piste unique'))}
+        ${row('subs', 'cc', 'Sous-titres', val(s?.label || 'Désactivés'))}
+        ${row('speed', 'speed', 'Vitesse', val(speedName(video.playbackRate)))}
+        ${row('skip', 'skip', 'Passer les intros', val(autoSkip() ? 'Automatiquement' : 'Avec un bouton'))}
+        <hr>
+        ${row('sync', 'sync', `Synchroniser les sous-titres${why ? `<small>${why}</small>` : ''}`, why ? '' : val(shift ? secs(shift) : '', true), why ? 'disabled' : '')}
+        ${row('look', 'look', 'Apparence des sous-titres', val(SUB_SIZES[look.size][0]))}
+        ${modeLine()}`;
+    },
+    quality: () => head('Qualité') + info.qualities.map((x) => opt('quality', x.key, x.label, x.key === info.quality, x.detail)).join('')
+      + `<p class="pset-note">${info.qualities.length > 1
+        ? 'Une qualité plus basse fait convertir la vidéo par Jellyfin : utile sur une connexion lente ou loin de la maison.'
+        : 'Ce fichier est déjà léger : pas de qualité plus basse à proposer.'}</p>`,
+    audio: () => head('Audio') + (info.audios.map((a) => opt('audio', a.index, a.label, a.index === info.audio)).join('')
+      || '<p class="pset-note">Aucune piste audio.</p>'),
+    subs: () => head('Sous-titres') + opt('sub', -1, 'Désactivés', info.sub === -1)
+      + info.subs.map((x) => opt('sub', x.index, x.label, x.index === info.sub, !x.vtt ? 'Incrustés' : x.external ? 'Externes' : '')).join('')
+      + `<hr>${row('external', 'search', 'Rechercher des sous-titres externes')}`,
+    external: () => `${head('Sous-titres externes', 'subs')}
+      ${row('sublang', 'cc', 'Langue', val(SUB_LANGUAGES[remote.language]), remote.downloading ? 'disabled' : '')}
+      <button class="pset-row" data-action="search-subs" ${remote.loading || remote.downloading ? 'disabled' : ''}>
+        <span class="ico">${pIcon(PI.search)}</span><span class="lbl">${remote.loading ? 'Recherche en cours…' : remote.results === null ? 'Rechercher' : 'Relancer la recherche'}</span>
+      </button>
+      <p class="pset-note" role="status" aria-live="polite">${esc(remote.loading ? 'Recherche pour cette vidéo…'
+        : remote.downloading ? 'Téléchargement et préparation de la piste…'
+        : remote.error || (remote.results === null ? 'Trouve une piste pour ce film ou cet épisode.'
+          : remote.results.length ? `${remote.results.length} résultat${remote.results.length > 1 ? 's' : ''} · Choisis une piste pour la télécharger et l’activer.`
+          : 'Aucun sous-titre trouvé dans cette langue. Essaie une autre langue ou vérifie les fournisseurs dans Jellyfin.'))}</p>
+      ${(remote.results || []).map((s, i) => `<button class="pset-opt pset-remote${remote.downloading === s.id ? ' busy' : ''}" data-remote="${i}" ${remote.downloading || remote.loading || remote.installed.has(s.id) ? 'disabled' : ''}>
+        <span class="chk">${remote.installed.has(s.id) ? pIcon(PI.check, 20) : pIcon(PI.cc, 20)}</span>
+        <span class="lbl">${esc(s.name)}<small>${esc([s.provider, s.format, s.matched && 'Version correspondante', s.forced && 'Forcés', s.hearingImpaired && 'Malentendants', remote.installed.has(s.id) && 'Ajoutés'].filter(Boolean).join(' · '))}</small></span>
+      </button>`).join('')}
+      <p class="pset-note">Les fournisseurs de sous-titres (par exemple OpenSubtitles) doivent être installés et configurés dans Jellyfin, puis activés pour cette médiathèque.</p>`,
+    sublang: () => head('Langue de recherche', 'external') + Object.entries(SUB_LANGUAGES).map(([code, label]) => opt('sublang', code, label, code === remote.language)).join(''),
+    speed: () => head('Vitesse') + SPEEDS.map((r) => opt('speed', r, speedName(r), r === video.playbackRate)).join(''),
+    skip: () => head('Passer les intros') + opt('skip', 'button', 'Avec un bouton', !autoSkip()) + opt('skip', 'auto', 'Automatiquement', autoSkip())
+      + `<p class="pset-note">${info.segments?.length
+        ? `Repéré dans cette vidéo : ${esc(info.segments.map((s) => `${SKIP_NAME[s.kind]} de ${lasting(Math.round(s.end - s.start))}`).join(', '))}.`
+        : 'Rien à passer dans cette vidéo. Nimbus repère les intros et les résumés grâce aux chapitres du fichier (« Intro », « Opening »…) ou aux segments de Jellyfin.'}</p>`,
+    look: () => `${head('Apparence des sous-titres')}
+      <div class="pset-preview" aria-hidden="true"><div class="subs-demo sub-${look.style}" style="${lookVars()}"><span>Tu as entendu ce bruit ?</span></div></div>
+      ${seg('size', 'Taille', Object.entries(SUB_SIZES).map(([k, [name, f]]) => [k, `<span style="font-size:${Math.round(14 * f)}px">A</span>`, name]))}
+      ${seg('style', 'Style', Object.entries(SUB_STYLES).map(([k, name]) => [k, name]))}
+      ${seg('color', 'Couleur', Object.entries(SUB_COLORS).map(([k, [name, c]]) => [k, `<i class="swatch" style="background:${c}"></i>${name}`]))}`,
+  };
+  const draw = (anim = '') => { pset.innerHTML = `<div class="pset-page ${anim}">${PAGES[page]()}</div>`; };
+  function go(to, anim) {
+    if (to === 'sync') return openSync();
+    const from = page;
+    page = to;
+    draw(anim);
+    const el = pset.querySelector(`[data-go="${from}"]`) || pset.querySelector('[aria-pressed="true"]');
+    (el || pset.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
+    if (to === 'external' && remote.results === null && !remote.loading && !remote.error) searchSubs();
+  }
+  // Redrawn in place after a choice: the focus stays on that choice.
+  function redraw(b) {
+    const sel = b && `[data-kind="${b.dataset.kind}"][data-value="${b.dataset.value}"]`;
+    draw();
+    if (sel && !pset.hidden) pset.querySelector(sel)?.focus({ preventScroll: true });
+  }
+  function openPanel(to, from) {
+    closeSync(false);
+    opener = from;
+    page = to;
+    pset.hidden = false;
+    draw();
+    opens.forEach((o) => o.setAttribute('aria-expanded', String(o === from)));
+    (pset.querySelector(to === 'main' ? '.pset-row' : '[aria-pressed="true"]') || pset.querySelector('button'))?.focus({ preventScroll: true });
+    wake();
+  }
+  function closePanel(refocus = true) {
+    if (pset.hidden) return;
+    pset.hidden = true;
+    opens.forEach((o) => o.setAttribute('aria-expanded', 'false'));
+    if (refocus) opener?.focus({ preventScroll: true });
+    wake();
+  }
+  function panelBack() {
+    if (page === 'sublang') return go('external', 'bwd');
+    if (page === 'external') return go('subs', 'bwd');
+    if (page !== 'main') return go('main', 'bwd');
+    closePanel();
+  }
+  opens.forEach((o) => (o.onclick = () => (!pset.hidden && opener === o ? closePanel() : openPanel(o.dataset.open, o))));
+  player.addEventListener('pointerdown', (e) => {
+    if (!pset.hidden && !pset.contains(e.target) && !e.target.closest('[data-open]')) closePanel(false);
   });
 
-  function menu() {
-    const opt = (kind, index, label, on) =>
-      `<button data-kind="${kind}" data-index="${index}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(label)}</button>`;
-    panel.innerHTML = `
-      <div><h4>Audio</h4>${info.audios.map((a) => opt('audio', a.index, a.label, a.index === info.audio)).join('') || '<p>Piste unique</p>'}</div>
-      <div><h4>Sous-titres</h4>${opt('sub', -1, 'Désactivés', info.sub === -1)}${info.subs.map((s) => opt('sub', s.index, s.vtt ? s.label : `${s.label} (incrusté)`, s.index === info.sub)).join('')}</div>
-      <p class="mode">${{ direct: 'Lecture directe : le fichier est lu tel quel', remux: 'Image d\'origine : Jellyfin réemballe la vidéo sans la convertir', transcode: 'Conversion par Jellyfin (format non lisible par ce navigateur)' }[info.mode]}</p>`;
+  // Keep searches local to this player, and ignore replies after leaving it.
+  const subAliases = { fr: 'fra', fre: 'fra', en: 'eng', es: 'spa', de: 'deu', ger: 'deu', it: 'ita', pt: 'por', nl: 'nld', dut: 'nld', ja: 'jpn', ko: 'kor', zh: 'zho', chi: 'zho', ar: 'ara', ru: 'rus' };
+  const preferredSubLanguage = playPrefs.get().sublang || subAliases[info.slang] || info.slang;
+  const remote = { language: Object.hasOwn(SUB_LANGUAGES, preferredSubLanguage) ? preferredSubLanguage : 'fra', results: null, loading: false, downloading: '', error: '', installed: new Set() };
+  let searchAbort, playerLeft = false;
+  const remoteRequest = async (options = {}) => {
+    const language = remote.language;
+    const res = await fetch(`/api/subtitles/${encodeURIComponent(info.id)}?${new URLSearchParams({ language })}`, options);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Recherche de sous-titres indisponible.');
+    return data;
+  };
+  function drawRemote() {
+    if (playerLeft || page !== 'external' || pset.hidden) return;
+    const b = pset.contains(document.activeElement) ? document.activeElement.closest('button') : null;
+    const sel = b?.hasAttribute('data-remote') ? `[data-remote="${b.dataset.remote}"]`
+      : b?.dataset.action ? `[data-action="${b.dataset.action}"]` : b?.dataset.go ? `[data-go="${b.dataset.go}"]` : '';
+    draw();
+    const next = sel && pset.querySelector(sel);
+    if (b) (next && !next.disabled ? next : pset.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
   }
-  menu();
-  // Browsers auto-enable a track matching their own language once media loads; reassert our choice.
-  video.addEventListener('loadeddata', showText);
-
-  panel.onclick = async (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const index = Number(b.dataset.index);
-    const wantSub = b.dataset.kind === 'sub' ? index : info.sub;
-    const wantAudio = b.dataset.kind === 'audio' ? index : info.audio;
-    if (wantSub === info.sub && wantAudio === info.audio) return;
-    const burnedNow = info.subs.some((s) => s.index === info.sub && !s.vtt);
-    const burnNext = info.subs.some((s) => s.index === wantSub && !s.vtt);
-    if (wantAudio === info.audio && !burnedNow && !burnNext) {
-      info.sub = wantSub; // text subtitle: switch instantly, no new stream
-      info.slang = wantSub === -1 ? 'none' : info.subs.find((s) => s.index === wantSub)?.lang || null;
-      langPrefs.set({ alang: info.alang, slang: info.slang });
-      showText();
-      return menu();
+  async function searchSubs() {
+    if (remote.downloading) return;
+    searchAbort?.abort();
+    const controller = searchAbort = new AbortController();
+    remote.loading = true;
+    remote.error = '';
+    remote.results = null;
+    drawRemote();
+    try {
+      const results = await remoteRequest({ signal: controller.signal });
+      if (controller.signal.aborted || playerLeft) return;
+      remote.results = results;
+    } catch (err) {
+      if (controller.signal.aborted || playerLeft) return;
+      remote.error = `Recherche impossible. ${err.message}`;
+    } finally {
+      if (!controller.signal.aborted && !playerLeft) { remote.loading = false; drawRemote(); }
     }
-    // Audio or burned-in subtitle change: Jellyfin needs a new stream, resumed at the same spot.
+  }
+  async function downloadSub(index) {
+    const result = remote.results?.[index];
+    if (!result || remote.downloading || remote.installed.has(result.id)) return;
+    remote.downloading = result.id;
+    remote.error = '';
+    drawRemote();
+    try {
+      const data = await remoteRequest({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subtitleId: result.id, source: info.source }) });
+      if (playerLeft) return;
+      info.subs = data.subs;
+      remote.installed.add(result.id);
+      remote.downloading = '';
+      if (pset.hidden || page !== 'external') {
+        // Refresh the list without overriding a choice made while downloading.
+        if (!pset.hidden && page === 'subs') redraw(pset.querySelector(':focus[data-kind="sub"]'));
+        toast('Sous-titres ajoutés');
+        return;
+      }
+      go('subs', 'bwd');
+      const b = pset.querySelector(`[data-kind="sub"][data-value="${data.added}"]`);
+      if (b && await choose('sub', String(data.added), b)) {
+        toast('Sous-titres ajoutés et activés');
+      }
+    } catch (err) {
+      if (!playerLeft) remote.error = `Téléchargement impossible. ${err.message}`;
+    } finally {
+      remote.downloading = '';
+      drawRemote();
+    }
+  }
+
+  pset.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.action === 'search-subs') return searchSubs();
+    if (b.hasAttribute('data-remote')) return downloadSub(Number(b.dataset.remote));
+    if (b.dataset.go) return go(b.dataset.go, b.classList.contains('pset-back') ? 'bwd' : 'fwd');
+    const { kind, value } = b.dataset;
+    if (kind === 'sublang' && !remote.downloading) {
+      if (remote.language !== value) {
+        searchAbort?.abort();
+        remote.language = value;
+        remember({ sublang: value });
+        remote.results = null;
+        remote.loading = false;
+        remote.error = '';
+      }
+      return go('external', 'bwd');
+    }
+    if (kind === 'speed') {
+      video.defaultPlaybackRate = video.playbackRate = Number(value); // the default survives a new stream
+      return redraw(b);
+    }
+    if (kind === 'skip') {
+      remember({ skip: value === 'auto' ? 'auto' : undefined });
+      checkSkip();
+      return redraw(b);
+    }
+    if (kind === 'size' || kind === 'style' || kind === 'color') {
+      look[kind] = value;
+      subLook.set(look);
+      applyLook();
+      return redraw(b);
+    }
+    choose(kind, value, b);
+  });
+
+  async function choose(kind, value, b) {
+    const want = { audio: info.audio, sub: info.sub, q: info.quality };
+    if (kind === 'audio') want.audio = Number(value);
+    else if (kind === 'sub') want.sub = Number(value);
+    else if (kind === 'quality') want.q = value;
+    else return;
+    if (want.audio === info.audio && want.sub === info.sub && want.q === info.quality) return true;
+    const burned = (i) => info.subs.some((s) => s.index === i && !s.vtt);
+    if (kind === 'sub' && !burned(info.sub) && !burned(want.sub)) {
+      info.sub = want.sub; // text subtitles are drawn here: they switch at once, on the same stream
+      info.slang = want.sub === -1 ? 'none' : info.subs.find((s) => s.index === want.sub)?.lang || null;
+      remember({ slang: info.slang });
+      loadSubs();
+      redraw(b);
+      return true;
+    }
+    // Audio, quality or burned-in subtitles: Jellyfin needs a new stream, resumed at the same spot.
     const at = video.currentTime;
     save(true);
-    b.disabled = true;
+    b.classList.add('busy');
+    pset.querySelectorAll('.pset-opt').forEach((x) => (x.disabled = true));
     try {
-      info = await getInfo({ audio: wantAudio, sub: wantSub });
-      langPrefs.set({ alang: info.alang, slang: info.slang });
-      menu();
+      const updated = await getInfo({ audio: want.audio, sub: want.sub, q: want.q === 'auto' ? '' : want.q });
+      if (playerLeft) return false;
+      info = updated;
+      remember({ alang: info.alang, slang: info.slang, ...(kind === 'quality' && { q: info.quality === 'auto' ? undefined : info.quality }) });
+      redraw(b);
+      loadSubs();
       await attach(at);
+      return true;
     } catch (err) {
-      b.disabled = false;
       console.error(err);
+      toast('Changement impossible');
+      redraw(b);
+      return false;
+    }
+  }
+
+  // ---- Subtitle resync: the lines slide on a strip against the voices heard, "now" in the middle ----
+  const tl = dock.querySelector('.sync-tl');
+  const canvas = tl.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const cueLayer = tl.querySelector('.sync-cues');
+  const emptyEl = tl.querySelector('.sync-empty');
+  const valEl = dock.querySelector('.sync-val');
+  const playBtn = dock.querySelector('[data-act="play"]');
+  const cueEls = new Map(); // cue index -> its block on the strip
+  const REACT = 0.3; // a line is clicked a moment after it starts being said
+  let shown = 0, pxs = 50, drag = null, saveT;
+  const voice = new Map(); // 50 ms slot of the film -> loudness of the speech band (dB), from the server
+  let voiceOf = '', voiceAsked = new Set(), voiceBusy = 0, voiceFailed = false;
+
+  function setShift(v, keep = true) {
+    shift = Math.round(Math.min(600, Math.max(-600, v)) * 100) / 100;
+    readout();
+    kick();
+    clearTimeout(saveT);
+    if (keep) saveT = setTimeout(persist, 400);
+  }
+  // Kept per film and subtitle track, the latest 200.
+  function persist() {
+    if (!cueKey) return;
+    const all = subShifts.get();
+    delete all[cueKey];
+    if (shift) all[cueKey] = shift;
+    const keys = Object.keys(all);
+    keys.slice(0, Math.max(0, keys.length - 200)).forEach((k) => delete all[k]);
+    subShifts.set(all);
+  }
+  function nudge(d, tell = false) {
+    if (!textSub() || !cues.length) return tell && toast('Pas de sous-titres texte à recaler');
+    setShift(shift + d);
+    if (tell && dock.hidden) toast(`Sous-titres ${secs(shift)}`);
+  }
+  function readout() {
+    valEl.querySelector('b').textContent = secs(shift);
+    valEl.querySelector('small').textContent = shift > 0 ? 'affichés plus tard' : shift < 0 ? 'affichés plus tôt' : 'synchro d’origine';
+    valEl.classList.toggle('on', shift !== 0);
+    tl.setAttribute('aria-valuenow', String(shift));
+    tl.setAttribute('aria-valuetext', shift ? `${secs(shift)}, sous-titres ${valEl.querySelector('small').textContent}` : 'Synchro d’origine');
+    dock.querySelector('[data-act="reset"]').disabled = !shift;
+  }
+  const playIcon = () => {
+    playBtn.innerHTML = pIcon(video.paused ? PI.play : PI.pause, 20);
+    playBtn.setAttribute('aria-label', video.paused ? 'Lecture' : 'Pause');
+  };
+  video.addEventListener('play', playIcon);
+  video.addEventListener('pause', playIcon);
+
+  // Voices: 30 s slices around what plays, measured by the server from the film's own sound (/api/voice),
+  // so they show ahead of the picture too, on the TV as on a computer.
+  function needVoices(t0, t1) {
+    if (voiceOf !== info.voice) { // another audio track
+      voiceOf = info.voice;
+      voice.clear();
+      voiceAsked = new Set();
+      voiceFailed = false;
+    }
+    const end = Math.min(t1, Number.isFinite(video.duration) ? video.duration : Infinity);
+    for (let from = Math.max(0, Math.floor(t0 / 30) * 30); from < end && voiceBusy < 2; from += 30) {
+      if (voiceAsked.has(from)) continue;
+      voiceAsked.add(from);
+      voiceBusy++;
+      const of = voiceOf;
+      fetch(`${of}&from=${from}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then(({ from: f, db }) => {
+          if (of !== voiceOf) return;
+          db.forEach((d, i) => voice.set(f * 20 + i, d));
+          kick();
+        })
+        .catch((e) => { console.warn('Voix', e); if (of === voiceOf) voiceFailed = true; })
+        .finally(() => { voiceBusy--; });
+    }
+  }
+
+  function drawSync() {
+    shown = drag || Math.abs(shift - shown) < 0.003 ? shift : shown + (shift - shown) * 0.25; // eased, for the eye
+    const w = tl.clientWidth, h = tl.clientHeight;
+    if (!w) return;
+    const span = w < 700 ? 12 : 20; // seconds across the strip
+    pxs = w / span;
+    const now = video.currentTime;
+    const X = (t) => w / 2 + (t - now) * pxs;
+    needVoices(now - span / 2 - 1, now + span / 2 + 12); // and the next slice, before it is needed
+    const dpr = devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // A tick per second of the film, a longer one every 5 s.
+    ctx.fillStyle = 'rgba(255,255,255,.16)';
+    for (let s = Math.ceil(now - span / 2); s <= now + span / 2; s++) {
+      const big = s % 5 === 0;
+      ctx.fillRect(Math.round(X(s)), h - (big ? 9 : 5), 1, big ? 9 : 5);
+    }
+    // Voices: a bar every 3 px, as loud as the speech band, against the loudest moment on the strip.
+    {
+      const n = Math.ceil(w / 3), vals = new Array(n);
+      let peak = -Infinity;
+      for (let i = 0; i < n; i++) {
+        const t0 = now + (i * 3 - w / 2) / pxs, t1 = now + ((i + 1) * 3 - w / 2) / pxs;
+        let v = -Infinity;
+        for (let k = Math.floor(t0 * 20); k < Math.ceil(t1 * 20); k++) { const d = voice.get(k); if (d > v) v = d; }
+        vals[i] = v;
+        if (v > peak) peak = v;
+      }
+      for (let i = 0; i < n; i++) {
+        if (vals[i] === -Infinity) continue;
+        const f = Math.max(0, Math.min(1, (vals[i] - peak + 32) / 32)) ** 1.5;
+        const bh = Math.max(1, f * 22);
+        ctx.fillStyle = `rgba(242,244,250,${(0.22 + f * 0.6).toFixed(2)})`;
+        ctx.fillRect(i * 3, 33 - bh, 2, bh * 2);
+      }
+      const heard = peak > -Infinity;
+      if (emptyEl.hidden !== heard) emptyEl.hidden = heard;
+      const hint = voiceFailed ? 'Voix indisponibles pour ce film' : 'Chargement des voix…';
+      if (!heard && emptyEl.firstChild.textContent !== hint) emptyEl.firstChild.textContent = hint;
+    }
+    // Lines: blocks from their start to their end, moved by the resync.
+    const a = now - span / 2 - shown, b = now + span / 2 - shown; // the strip, in the subtitle file's own time
+    const seen = new Set();
+    for (let k = Math.max(0, cueAt(cues, a - 30)); k < cues.length && cues[k].s < b; k++) {
+      const c = cues[k];
+      if (c.e <= a) continue;
+      seen.add(k);
+      let el = cueEls.get(k);
+      if (!el) {
+        el = Object.assign(document.createElement('div'), { className: 'sync-cue', title: TV ? '' : 'Clique au moment où tu entends cette réplique' });
+        el.dataset.k = k;
+        el.textContent = cueNode(c.text).textContent.replace(/\s*\n\s*/g, ' ');
+        cueLayer.append(el);
+        cueEls.set(k, el);
+      }
+      el.style.transform = `translateX(${X(c.s + shown).toFixed(1)}px)`;
+      el.style.width = `${Math.max(6, (c.e - c.s) * pxs - 2).toFixed(1)}px`;
+      el.classList.toggle('now', c.s + shift <= now && now < c.e + shift);
+    }
+    for (const [k, el] of cueEls) if (!seen.has(k)) { el.remove(); cueEls.delete(k); }
+  }
+
+  // A line clicked = the line being heard now.
+  function align(k) {
+    if (!cues[k]) return;
+    setShift(video.currentTime - REACT - cues[k].s);
+    const el = cueEls.get(k);
+    if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+  }
+  tl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !cues.length) return;
+    tl.focus({ preventScroll: true });
+    tl.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, from: shift, moved: false, k: e.target.closest('.sync-cue')?.dataset.k };
+  });
+  tl.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 4) return;
+    drag.moved = true;
+    tl.classList.add('grabbing');
+    setShift(Math.round((drag.from + dx / pxs) * 20) / 20, false); // 50 ms steps
+  });
+  const drop = (e) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    tl.classList.remove('grabbing');
+    if (d.moved) persist();
+    else if (d.k != null && e.type === 'pointerup') align(Number(d.k));
+  };
+  tl.addEventListener('pointerup', drop);
+  tl.addEventListener('pointercancel', drop);
+  // Two fingers sideways on a trackpad: the lines follow them, as when dragged.
+  tl.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || !cues.length) return;
+    e.preventDefault();
+    setShift(shift - e.deltaX / pxs);
+    shown = shift;
+  }, { passive: false });
+  tl.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -0.1, ArrowRight: 0.1, PageDown: -1, PageUp: 1 }[e.key];
+    if (step != null) { e.preventDefault(); nudge(e.shiftKey ? step * 10 : step); }
+    else if (e.key === 'Home') { e.preventDefault(); setShift(0); }
+  });
+  dock.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.nudge) return nudge(Number(b.dataset.nudge));
+    const act = b.dataset.act;
+    if (act === 'done') closeSync();
+    else if (act === 'reset') { setShift(0); tl.focus({ preventScroll: true }); }
+    else if (act === 'play') video.paused ? video.play().catch(() => {}) : video.pause();
+    else if (act === 'back') video.currentTime = Math.max(0, video.currentTime - 5);
+  });
+
+  function openSync() {
+    if (!textSub()) return;
+    closePanel(false);
+    dock.hidden = false;
+    player.classList.add('syncing');
+    if (!TV) video.controls = false; // the strip has its own play button; the browser's bar would hide under it
+    shown = shift;
+    readout();
+    playIcon();
+    tl.focus({ preventScroll: true });
+    wake();
+    kick();
+  }
+  function closeSync(refocus = true) {
+    if (dock.hidden) return;
+    dock.hidden = true;
+    player.classList.remove('syncing');
+    if (!TV) video.controls = true;
+    clearTimeout(saveT);
+    persist();
+    cueEls.forEach((el) => el.remove());
+    cueEls.clear();
+    if (refocus) player.querySelector('[data-open="main"]').focus({ preventScroll: true });
+    wake();
+  }
+  // The subtitles stand just above the strip while it is open.
+  const dockSize = new ResizeObserver(() => dock.offsetHeight && player.style.setProperty('--dock', `${dock.offsetHeight}px`));
+  dockSize.observe(dock);
+
+  player.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!dock.hidden) closeSync();
+    else if (!pset.hidden) panelBack();
+    else return;
+    e.stopPropagation();
+  });
+
+  // Request fullscreen directly from the click. A fullscreenchange listener must
+  // only reflect the state: exiting and re-entering there races the browser controls.
+  const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const enterFull = player.requestFullscreen || player.webkitRequestFullscreen;
+  const exitFull = document.exitFullscreen || document.webkitExitFullscreen;
+  if (!enterFull) player.querySelector('.fs-btn')?.remove(); // iPhone keeps its native video control
+  const fsBtn = player.querySelector('.fs-btn');
+  let fsBusy = false;
+  const fullscreen = async () => {
+    if (fsBusy || playerLeft || !enterFull) return;
+    fsBusy = true;
+    if (fsBtn) fsBtn.disabled = true;
+    try {
+      if (fullElement()) await exitFull.call(document);
+      else await enterFull.call(player);
+    } catch (err) {
+      if (!playerLeft) toast('Impossible de passer en plein écran. Réessaie avec le bouton du lecteur.');
+      console.error('Plein écran', err);
+    } finally {
+      fsBusy = false;
+      if (fsBtn) fsBtn.disabled = false;
+      if (!playerLeft) { onFs(); wake(); }
     }
   };
-  const toggle = (open = panel.hidden) => {
-    panel.hidden = !open;
-    btn.setAttribute('aria-expanded', open);
-    if (open) panel.querySelector('[aria-pressed="true"]')?.focus();
+  const onFs = () => {
+    if (!fsBtn) return;
+    const on = fullElement() === player || fullElement() === video;
+    const label = on ? 'Quitter le plein écran' : 'Plein écran';
+    fsBtn.innerHTML = topIcon(on ? PI.unfull : PI.full);
+    fsBtn.setAttribute('aria-label', label);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.title = `${label} (F)`;
   };
-  btn.onclick = () => toggle();
-  player.addEventListener('keydown', (e) => e.key === 'Escape' && !panel.hidden && (toggle(false), btn.focus()));
-  video.addEventListener('click', () => toggle(false));
-
-  await attach(info.start);
-  video.focus();
+  if (fsBtn) fsBtn.onclick = fullscreen;
+  document.addEventListener('fullscreenchange', onFs);
+  document.addEventListener('webkitfullscreenchange', onFs);
+  video.addEventListener('dblclick', (e) => { e.preventDefault(); if (!TV) fullscreen(); });
+  // Keyboard (computer): F fullscreen, G / H subtitles 0.1 s earlier / later, as in VLC.
+  const onKey = (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input, textarea, select')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'f') { if (!e.repeat) fullscreen(); }
+    else if (k === 'g' || k === 'h') nudge(k === 'g' ? -0.1 : 0.1, true);
+    else return;
+    e.preventDefault();
+  };
+  if (!TV) document.addEventListener('keydown', onKey);
 
   // Save where we are so "Reprendre la lecture" stays in sync.
   function save(done = false) {
@@ -1000,29 +2084,58 @@ async function renderPlayer(id) {
   }
   const tick = setInterval(() => !video.paused && save(), 15000);
   video.addEventListener('pause', () => save());
-  video.addEventListener('ended', () => { save(); location.hash = info.next ? `#/lecture/${info.next}` : '#/'; });
+  // replace: "back" after the next episode starts must not replay the one that just ended
+  video.addEventListener('ended', () => { if (playerLeft) return; save(); if (info.next) nextEpisode(); else location.replace('#/'); });
 
   let idle;
   const wake = () => {
     player.classList.remove('idle');
     clearTimeout(idle);
-    idle = setTimeout(() => !video.paused && panel.hidden && player.classList.add('idle'), 3000);
+    idle = setTimeout(() => !video.paused && pset.hidden && dock.hidden && player.classList.add('idle'), 3000);
   };
   player.addEventListener('mousemove', wake);
+  player.addEventListener('pointerdown', wake);
   video.addEventListener('pause', wake);
   wake();
 
   const onHide = () => save(true);
   addEventListener('pagehide', onHide);
+  const tvOff = window.tvPlayer?.({ // remote controls, TV only
+    player, video, wake,
+    overlay: {
+      open: () => !pset.hidden || !dock.hidden,
+      // Back: out of the strip, then up one page of the settings, then out of them.
+      back: () => (!dock.hidden ? closeSync() : panelBack()),
+    },
+  });
   leavePlayer = () => {
+    playerLeft = true;
+    searchAbort?.abort();
+    tvOff?.();
     save(true);
     clearInterval(tick);
     clearTimeout(idle);
+    clearTimeout(toastT);
+    clearTimeout(saveT);
+    persist();
+    cancelAnimationFrame(raf);
+    dockSize.disconnect();
     removeEventListener('pagehide', onHide);
+    document.removeEventListener('fullscreenchange', onFs);
+    document.removeEventListener('webkitfullscreenchange', onFs);
+    document.removeEventListener('keydown', onKey);
+    if ((fullElement() === player || fullElement() === video) && exitFull) Promise.resolve(exitFull.call(document)).catch(() => {});
+    if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen?.();
     hls?.destroy();
+    video.pause();
     video.removeAttribute('src');
+    video.load(); // release native HLS and Safari's media controls as well as the DOM element
     leavePlayer = () => {};
   };
+
+  loadSubs();
+  await attach(info.start);
+  if (!TV && !playerLeft) video.focus();
 }
 
 // Vertical cards: the usual hover (zoom + white ring) at once, then after a short pause the poster opens
@@ -1031,7 +2144,7 @@ async function renderPlayer(id) {
 const peekItems = new Map();
 const peek = Object.assign(document.createElement('div'), { className: 'peek', hidden: true });
 document.body.append(peek);
-const canPeek = matchMedia('(hover: hover) and (pointer: fine)');
+const canPeek = TV ? { matches: false } : matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)');
 let peekTimer, peekCard, peekHide, peekRow, peekGrid, peekPointer;
 const closingPeekRows = new Map();
 const closingPeekGridCards = new Map();
@@ -1194,7 +2307,8 @@ function openPeek(a) {
       rankBasis: rank?.style.flexBasis || '', rankMargin: rank?.style.marginRight || '',
     };
     const h = card.offsetHeight, cw = card.offsetWidth; // layout size, without the hover zoom
-    w = Math.round(h * 16 / 9);
+    const shelfStyle = getComputedStyle(shelf);
+    w = Math.min(Math.round(h * 16 / 9), shelf.clientWidth - parseFloat(shelfStyle.paddingLeft) - parseFloat(shelfStyle.paddingRight));
     const x = r.left + (r.width - cw) / 2, y = r.top + (r.height - h) / 2;
     peekRow = { slot, card, shelf, initial };
     // Top 10: its column is a % of the slot, keep it as is while the slot widens.
@@ -1341,8 +2455,8 @@ addEventListener('pointerout', (e) => {
   closePeek();
 });
 peek.addEventListener('pointerleave', (e) => !peekCard?.contains(e.relatedTarget) && closePeek());
-// Follow the card while scrolling; keep the same panel as long as the pointer remains over it.
-addEventListener('scroll', (e) => {
+// Follow the card while scrolling; keep the same panel as long as the pointer remains over it. (No peek on TV.)
+if (!TV) addEventListener('scroll', (e) => {
   if (peek.classList.contains('open') && followPeekCard()) return;
   closePeek();
   if (!canPeek.matches || !peekPointer) return;
@@ -1365,9 +2479,18 @@ const icon = {
   check: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   trailer: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>',
+  star: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3.6l2.5 5 5.5.8-4 3.9 1.1 5.6-5.1-2.9-5.1 2.9 1.1-5.6-4-3.9 5.5-.8z"/></svg>',
 };
 
 // One page for both: Jellyfin titles and TMDB discoveries, both can be marked watched.
+document.addEventListener('click', (e) => {
+  const pop = document.querySelector('.rate-pop:not([hidden])');
+  if (pop && !e.target.closest('.rate-wrap')) {
+    pop.hidden = true;
+    pop.closest('.rate-wrap').querySelector('.rate-btn').setAttribute('aria-expanded', 'false');
+  }
+});
+
 async function renderDetail(api) {
   const pageHash = location.hash;
   $view.innerHTML = `<div class="state">Chargement…</div>`;
@@ -1408,6 +2531,13 @@ async function renderDetail(api) {
           ? `<a class="btn play-btn" href="#/lecture/${d.key}">${icon.play}${esc(playLabel)}</a>`
           : d.requested ? '' : `<button class="btn play-btn" data-act="add" ${d.canAdd ? '' : 'disabled'}>${icon.plus}${esc(addLabel)}</button>`}
         <button class="watched-btn" data-act="watched" aria-pressed="${!!d.watched}" title="${d.watched ? 'Retirer le statut vu' : 'Marquer comme vu'}">${icon.check}<span>J’ai vu</span></button>
+        ${!d.discover ? `<span class="rate-wrap">
+          <button class="watched-btn rate-btn" data-act="rate" aria-expanded="false" title="Note ce titre de 1 à 10 (aidant les suggestions)">${icon.star}<span>${d.userRating ? `${d.userRating}/10` : 'Noter'}</span></button>
+          <div class="rate-pop" hidden>
+            <span class="rate-title">${d.userRating ? 'Ta note' : 'Note sur 10'}</span>
+            <div class="rate-chips">${Array.from({ length: 10 }, (_, i) => `<button data-rate="${i + 1}" aria-pressed="${d.userRating === i + 1}">${i + 1}</button>`).join('')}</div>
+          </div>
+        </span>` : ''}
         ${d.trailer ? `<a class="round" href="${esc(d.trailer)}" target="_blank" rel="noopener noreferrer" aria-label="Bande-annonce (nouvel onglet)" title="Bande-annonce">${icon.trailer}</a>` : ''}
       </div>
       ${d.discover ? '<p class="detail-msg acq-msg" role="status"></p>' : ''}
@@ -1477,6 +2607,7 @@ async function renderDetail(api) {
     b.onkeydown = (e) => {
       const to = { ArrowRight: k + 1, ArrowLeft: k - 1 }[e.key];
       if (to == null) return;
+      e.preventDefault(); // handled here: the TV's spatial navigation leaves it alone
       const t = tabBtns[(to + tabBtns.length) % tabBtns.length];
       select(t);
       t.focus();
@@ -1814,6 +2945,30 @@ async function renderDetail(api) {
     }
   };
 
+  const rateBtn = $view.querySelector('[data-act=rate]');
+  if (rateBtn) {
+    const pop = rateBtn.closest('.rate-wrap').querySelector('.rate-pop');
+    const close = () => { pop.hidden = true; rateBtn.setAttribute('aria-expanded', 'false'); };
+    rateBtn.onclick = () => { pop.hidden = !pop.hidden; rateBtn.setAttribute('aria-expanded', String(!pop.hidden)); };
+    pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    for (const b of pop.querySelectorAll('[data-rate]')) b.onclick = async () => {
+      const v = Number(b.dataset.rate);
+      const msg = rateBtn.closest('.detail-head').querySelector('.watched-msg');
+      msg.textContent = '';
+      rateBtn.disabled = true;
+      const res = await fetch('/api/rate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: d.key, rating: v }) }).catch(() => null);
+      rateBtn.disabled = false;
+      if (res?.ok) {
+        d.userRating = v;
+        rateBtn.querySelector('span').textContent = `${v}/10`;
+        pop.querySelectorAll('[data-rate]').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.rate) === v)));
+        close();
+      } else {
+        msg.textContent = (await res?.json().catch(() => null))?.error || 'Impossible d’enregistrer la note. Réessaie.';
+      }
+    };
+  }
+
   if (!show) return;
   const grid = $view.querySelector('.grid.episodes');
   const seasons = new Map();
@@ -1894,7 +3049,11 @@ function renderDiscover(query) {
     grid.hidden = !gridMode();
     genre.hidden = st.kind === 'all' || !!st.q;
     if (!genre.hidden) {
-      genreLists[st.kind] ??= fetch(`/api/discover/genres/${st.kind}`).then((r) => r.json()).catch(() => []);
+      const kind = st.kind;
+      genreLists[kind] ??= fetch(`/api/discover/genres/${kind}`).then((r) => {
+        if (!r.ok) throw new Error('Genres indisponibles');
+        return r.json();
+      }).catch(() => { delete genreLists[kind]; return []; });
       const list = await genreLists[st.kind];
       genre.innerHTML = `<option value="">Tous les genres</option>${list.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}`;
       genre.value = st.genre;
@@ -1910,10 +3069,14 @@ function renderDiscover(query) {
       if (mine !== run) return;
       if (!res.ok) throw new Error(data.error);
       clearInterval(heroTimer);
-      rowsArea.innerHTML = hero(data.hero) + data.rows.map(row).join('');
+      rowsArea.innerHTML = data.rows.length ? hero(data.hero) + data.rows.map(row).join('')
+        : '<p class="state" role="status">Aucun titre à découvrir avec ces filtres.</p>';
       wire();
     } catch (e) {
-      if (mine === run) rowsArea.innerHTML = `<p class="state">${esc(e.message || 'TMDB ne répond pas.')}</p>`;
+      if (mine === run) {
+        rowsArea.innerHTML = `<div class="state" role="status">${esc(e.message || 'TMDB ne répond pas.')}<br><br><button class="btn" data-retry>Réessayer</button></div>`;
+        rowsArea.querySelector('[data-retry]').onclick = () => loadRows();
+      }
     }
   };
   const load = async () => {
@@ -2330,7 +3493,12 @@ async function renderSettings() {
   };
 }
 
-route();
+if (TV) {
+  // Remote navigation lives in its own file, only fetched on TV; the page starts once it is in.
+  const s = Object.assign(document.createElement('script'), { src: '/tv.js' });
+  s.onload = s.onerror = route;
+  document.head.append(s);
+} else route();
 </script>
 </body>
 </html>

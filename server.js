@@ -3,12 +3,17 @@ import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { createAsk } from './ask.js';
+import { createDiscoverRows } from './discover.js';
 import { openWatchedStore } from './watched.js';
 import { createDownloadTracker } from './downloads.js';
 import { createMovieReleases } from './releases.js';
 import { createDownloadRepair } from './download-repair.js';
+import { loadContinueWatching } from './continue-watching.js';
+import { createExternalSubtitles, subtitleTracks } from './external-subtitles.js';
+import { createItemFeedback, openFeedbackStore } from './item-feedback.js';
 
 const watchedTitles = await openWatchedStore(new URL('./.watched.json', import.meta.url));
+const preferences = await openFeedbackStore(new URL('./.feedback.json', import.meta.url));
 
 const JF_URL = (process.env.JELLYFIN_URL || '').replace(/\/$/, '');
 const JF_KEY = process.env.JELLYFIN_API_KEY || '';
@@ -32,8 +37,9 @@ if (!JF_URL || !JF_KEY) {
   process.exit(1);
 }
 
-async function jf(path, method = 'GET', body) {
+async function jf(path, method = 'GET', body, options = {}) {
   const res = await fetch(`${JF_URL}${path}`, {
+    ...options,
     method,
     headers: { ...AUTH, Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) },
     body: body && JSON.stringify(body),
@@ -51,10 +57,16 @@ async function session() {
   return (server = { userId: user.Id });
 }
 
+const externalSubtitles = createExternalSubtitles({
+  jf: (path, method) => jf(path, method, undefined, { signal: AbortSignal.timeout(30_000) }),
+  session,
+});
+
 const FIELDS = 'Genres,Overview,DateCreated,OfficialRating,ProductionYear,ProviderIds';
 
 // ponytail: whole-library cache refreshed every 5 min; fine for a home server, use Jellyfin's ?MinDateLastSaved if libraries get huge.
 let cache = { at: 0, items: null };
+const itemFeedback = createItemFeedback({ jf, session, library, watchedTitles, preferences, invalidate: () => { cache.at = 0; } });
 async function library() {
   if (cache.items && Date.now() - cache.at < 5 * 60_000) return cache.items;
   const { userId } = await session();
@@ -125,8 +137,10 @@ function item(m) {
     remaining: pos && len ? Math.round((len - pos) / TICKS_PER_MIN) : null,
     watched,
     seen: watched ? 1 : (m.UserData?.PlayedPercentage || 0) / 100, // how much of it was watched, 0..1
-    fav: !!m.UserData?.IsFavorite,
+    userRating: m.UserData?.Rating ? Math.round(m.UserData.Rating > 10 ? m.UserData.Rating / 10 : m.UserData.Rating) : null,
+    liked: !!m.UserData?.IsFavorite,
     href: isEp ? `#/lecture/${m.Id}` : `#/titre/${m.Id}`,
+    detailHref: `#/titre/${isEp ? m.SeriesId : m.Id}`,
   };
 }
 
@@ -190,15 +204,62 @@ async function episodes(seriesId, seasonId) {
       id: e.Id, index: e.IndexNumber ?? null, name: e.Name, summary: e.Overview || '', minutes: minutes(e.RunTimeTicks),
       still: e.ImageTags?.Primary ? img(e.Id, 'Primary', 640) : null,
       progress: e.UserData?.Played ? 1 : pos && e.RunTimeTicks ? pos / e.RunTimeTicks : null,
+      watched: !!e.UserData?.Played,
+      liked: !!e.UserData?.IsFavorite,
+      userRating: e.UserData?.Rating ?? null,
     };
   });
 }
 
+// Quality caps the player offers: Jellyfin converts the film down to one when the file is above it.
+// Only the caps below the file itself are offered (a 720p file gets no 1080p choice).
+// Keys are letters: an object would list number-like keys first, out of this order.
+const QUALITIES = {
+  hd: { label: '1080p', w: 1920, h: 1080, br: 20_000_000 },
+  hdl: { label: '1080p', w: 1920, h: 1080, br: 8_000_000 },
+  sd: { label: '720p', w: 1280, h: 720, br: 4_000_000 },
+  low: { label: '480p', w: 854, h: 480, br: 1_500_000 },
+};
+const mbps = (br) => `${(br / 1e6).toFixed(br < 9.95e6 ? 1 : 0).replace('.', ',').replace(',0', '')} Mb/s`;
+const definition = (w = 0, h = 0) => (!w && !h ? '' : w >= 3200 || h >= 1800 ? '4K' : w >= 1800 || h >= 1000 ? '1080p'
+  : w >= 1200 || h >= 700 ? '720p' : `${h}p`);
+const CODEC = { h264: 'H.264', hevc: 'HEVC', av1: 'AV1', vp9: 'VP9', mpeg2video: 'MPEG-2', mpeg4: 'MPEG-4', vc1: 'VC-1' };
+const RANGE = { DOVI: 'Dolby Vision', DOVIWithHDR10: 'Dolby Vision', HDR10: 'HDR10', HDR10Plus: 'HDR10+', HLG: 'HLG' };
+
 // A series plays its next-up episode, or its first one if nothing is in progress.
-// choice = { audio, sub, alang, slang, caps }: stream indexes (sub -1 = off), remembered languages,
-// and what the browser can decode. Missing indexes fall back to languages, then Jellyfin's per-user defaults.
+// choice = { audio, sub, alang, slang, caps, q }: stream indexes (sub -1 = off), remembered languages,
+// what the browser can decode and a quality cap (QUALITIES key, none = the file's own).
+// Missing indexes fall back to languages, then Jellyfin's per-user defaults.
 const LANG_ALIAS = { fra: 'fre', ger: 'deu', deu: 'ger', chi: 'zho', zho: 'chi' };
 const sameLang = (a, b) => !!a && !!b && (a === b || LANG_ALIAS[a] === b);
+
+// Intros and recaps to skip: Jellyfin's media segments when a plugin provides them (Intro Skipper…), otherwise the
+// file's own chapters named so, each running to the next chapter. A file marking both "Intro" and an opening
+// ("OP", "Title Sequence"…) uses "Intro" for its cold open; and a long one is a cold open or a whole act, not a credit.
+const OPENING = /^(opening|op|title sequence|main titles|opening (credits|titles)|g[ée]n[ée]rique( de d[ée]but)?|intro start)$/;
+const RECAP = /^(recap|recap start|previously( on)?|r[ée]sum[ée]|pr[ée]c[ée]demment)$/;
+const SEGMENT_MAX = { intro: 120, recap: 180 }; // seconds
+
+function chapterSegments(chapters = []) {
+  const names = chapters.map((c) => (c.Name || '').trim().toLowerCase().replace(/^\d+\.\s*/, ''));
+  const opening = names.some((n) => OPENING.test(n));
+  const found = [];
+  names.forEach((n, k) => {
+    const kind = OPENING.test(n) || (!opening && n === 'intro') ? 'intro' : RECAP.test(n) ? 'recap' : null;
+    if (!kind || !chapters[k + 1]) return;
+    const start = chapters[k].StartPositionTicks / 1e7, end = chapters[k + 1].StartPositionTicks / 1e7;
+    if (end - start >= 5 && end - start <= SEGMENT_MAX[kind]) found.push({ kind, start, end });
+  });
+  return found;
+}
+
+async function skippable(m) {
+  const res = await jf(`/MediaSegments/${m.Id}`).catch(() => null); // absent before Jellyfin 10.10
+  const marked = (res?.Items || []).filter((s) => s.Type === 'Intro' || s.Type === 'Recap')
+    .map((s) => ({ kind: s.Type.toLowerCase(), start: s.StartTicks / 1e7, end: s.EndTicks / 1e7 }))
+    .filter((s) => s.end - s.start >= 1);
+  return (marked.length ? marked : chapterSegments(m.Chapters)).sort((a, b) => a.start - b.start);
+}
 
 async function play(id, choice) {
   const { userId } = await session();
@@ -232,31 +293,43 @@ async function play(id, choice) {
   const vcodecs = ['h264', ...(!hdrSource || caps.has('hdr') ? ['hevc', 'av1', 'vp9'].filter((c) => caps.has(c)) : [])];
   const acodecs = ['aac', 'mp3', ...['ac3', 'eac3', 'opus', 'flac'].filter((c) => caps.has(c))];
   const chosenAudio = audios.find((s) => s.Index === audio);
-  const copyVideo = !burn && vcodecs.includes(video?.Codec);
+  // Quality: the file as it is, or a cap below it (which always means converting).
+  const srcRate = video?.BitRate || source.Bitrate || 0;
+  const srcH = video?.Height || 0;
+  const below = (c) => !srcH || !srcRate || c.h < srcH || c.br < srcRate * 0.9;
+  const qualities = Object.entries(QUALITIES).filter(([, c]) => below(c))
+    .map(([key, c]) => ({ key, label: c.label, detail: mbps(c.br) }));
+  const cap = qualities.some((x) => x.key === choice.q) ? QUALITIES[choice.q] : null;
+  const original = [definition(video?.Width, video?.Height), CODEC[video?.Codec] || video?.Codec?.toUpperCase(),
+    hdrSource && (RANGE[video?.VideoRangeType] || 'HDR'), srcRate && mbps(srcRate)].filter(Boolean).join(' · ');
+
+  const copyVideo = !burn && !cap && vcodecs.includes(video?.Codec);
   const copyAudio = !chosenAudio || acodecs.includes(chosenAudio.Codec);
 
   const session_ = crypto.randomUUID().replaceAll('-', '');
   const pos = m.UserData?.PlaybackPositionTicks || 0;
   const base = {
     id: m.Id,
+    source: source.Id,
+    detailHref: `#/titre/${m.Type === 'Episode' ? m.SeriesId : m.Id}`,
     title: m.Type === 'Episode' ? m.SeriesName : m.Name,
     subtitle: m.Type === 'Episode' ? `S${m.ParentIndexNumber ?? '?'}:É${m.IndexNumber ?? '?'} ${m.Name}` : null,
     start: pos / 10_000_000,
     playSession: session_,
     audio,
     sub,
+    quality: cap ? choice.q : 'auto',
+    qualities: [{ key: 'auto', label: 'Originale', detail: original }, ...qualities],
     alang: chosenAudio?.Language || null,
     slang: sub === -1 ? 'none' : subs.find((s) => s.Index === sub)?.Language || null,
     next: m.Type === 'Episode'
       ? (await jf(`/Shows/${m.SeriesId}/Episodes?userId=${userId}&startItemId=${m.Id}&Limit=2`)).Items[1]?.Id || null
       : null,
+    segments: await skippable(m), // [{ kind: 'intro' | 'recap', start, end }] in seconds
     audios: audios.map((s) => ({ index: s.Index, label: s.DisplayTitle || s.Language || `Piste ${s.Index}` })),
-    subs: subs.map((s) => ({
-      index: s.Index,
-      label: s.DisplayTitle || s.Language || `Piste ${s.Index}`,
-      lang: s.Language || '',
-      vtt: s.IsTextSubtitleStream ? `/stream/Videos/${m.Id}/${source.Id}/Subtitles/${s.Index}/0/Stream.vtt` : null,
-    })),
+    subs: subtitleTracks(m, source),
+    // The voices of the chosen audio track, for the subtitle resync (+ &from=, see voice()).
+    voice: `/api/voice/${m.Id}?${new URLSearchParams({ source: source.Id, ...(audio != null && { audio: String(audio) }) })}`,
   };
 
   // Direct play: the browser reads the file itself, Jellyfin does nothing. Needs an mp4/webm file,
@@ -268,6 +341,7 @@ async function play(id, choice) {
     return { ...base, mode: 'direct', src: `/stream/Videos/${m.Id}/stream?${q}` };
   }
 
+  const conv = cap || QUALITIES.hd;
   const q = new URLSearchParams({
     MediaSourceId: source.Id, PlaySessionId: session_, userId,
     VideoCodec: vcodecs.join(','), AudioCodec: acodecs.join(','),
@@ -280,18 +354,88 @@ async function play(id, choice) {
     // Jellyfin falls back to 256 kb/s. ponytail: 1080p/20 Mb/s conversion cap, raise for 4K on a fast LAN.
     ...(copyVideo
       ? { VideoBitrate: '200000000' }
-      : { VideoBitrate: '20000000', MaxWidth: '1920', MaxHeight: '1080' }),
+      : { VideoBitrate: String(conv.br), MaxWidth: String(conv.w), MaxHeight: String(conv.h) }),
     // Image subtitles (PGS, DVD) can't be sent as text, so Jellyfin burns them into the picture.
     ...(burn && { SubtitleStreamIndex: String(sub), SubtitleMethod: 'Encode' }),
   });
   return { ...base, mode: copyVideo ? 'remux' : 'transcode', src: `/stream/Videos/${m.Id}/master.m3u8?${q}` };
 }
 
+// Voices, for the subtitle resync: Jellyfin hands out a slice of the film's sound (8 kHz mono PCM, decoded far
+// faster than it plays), and its loudness in the speech band, every 50 ms, goes to the page. The page can then draw
+// the voices ahead of what is playing, on any device, without touching the sound it plays.
+const VOICE_SLICE = 30; // seconds per request
+const VOICE_STEP = 400; // samples at 8 kHz = 50 ms
+const voices = new Map(); // 'item:source:audio:from' -> Promise<{ from, step, db }>, the latest 200 slices
+
+function voice(id, source, audio, from) {
+  const key = [id, source, audio, from].join(':');
+  if (!voices.has(key)) {
+    const job = voiceSlice(id, source, audio, from);
+    voices.set(key, job);
+    job.catch(() => voices.delete(key));
+    while (voices.size > 200) voices.delete(voices.keys().next().value);
+  }
+  return voices.get(key);
+}
+
+// Second-order filter (RBJ cookbook), Butterworth: 'low' or 'high' pass at f Hz, for 8 kHz samples.
+function biquad(kind, f) {
+  const w = (2 * Math.PI * f) / 8000, c = Math.cos(w), al = Math.sin(w) / Math.SQRT2;
+  const b = kind === 'low' ? [(1 - c) / 2, 1 - c, (1 - c) / 2] : [(1 + c) / 2, -(1 + c), (1 + c) / 2];
+  const a0 = 1 + al, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+  const [b0, b1, b2] = b.map((x) => x / a0);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x) => {
+    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    return y;
+  };
+}
+
+async function voiceSlice(id, source, audio, from) {
+  const playSession = crypto.randomUUID().replaceAll('-', '');
+  const q = new URLSearchParams({
+    static: 'false', MediaSourceId: source, PlaySessionId: playSession, Container: 'wav',
+    AudioCodec: 'pcm_s16le', AudioSampleRate: '8000', AudioChannels: '1', MaxAudioChannels: '1',
+    StartTimeTicks: String(from * 10_000_000), ...(audio != null && { AudioStreamIndex: String(audio) }),
+  });
+  const ac = new AbortController();
+  const chunks = [];
+  try {
+    const res = await fetch(`${JF_URL}/Audio/${id}/stream.wav?${q}`, { headers: AUTH, signal: ac.signal });
+    if (!res.ok) throw new Error(`Jellyfin ${res.status} sur le son`);
+    let size = 0;
+    for await (const c of res.body) { // just this slice: the rest of the film is not waited for
+      chunks.push(c);
+      if ((size += c.length) >= 4096 + VOICE_SLICE * 16_000) break;
+    }
+  } finally {
+    ac.abort();
+    jf(`/Videos/ActiveEncodings?deviceId=${DEVICE_ID}&playSessionId=${playSession}`, 'DELETE').catch(() => {});
+  }
+  const wav = Buffer.concat(chunks);
+  let at = 12; // RIFF chunks up to 'data' (ffmpeg may put a LIST chunk first)
+  while (at + 8 <= wav.length && wav.toString('latin1', at, at + 4) !== 'data') at += 8 + wav.readUInt32LE(at + 4);
+  const pcm = wav.subarray(at + 8, at + 8 + VOICE_SLICE * 16_000);
+  // Speech band (300-3400 Hz): bass, drums and hiss count for little.
+  const high = biquad('high', 300), low = biquad('low', 3400);
+  const db = [];
+  for (let i = 0; i + 2 * VOICE_STEP <= pcm.length; i += 2 * VOICE_STEP) {
+    let sum = 0;
+    for (let k = 0; k < VOICE_STEP; k++) { const v = low(high(pcm.readInt16LE(i + 2 * k) / 32768)); sum += v * v; }
+    db.push(Math.round(10 * Math.log10(sum / VOICE_STEP + 1e-10)));
+  }
+  return { from, step: VOICE_STEP / 8000, db };
+}
+
 async function progress({ id, pos, dur, playSession, done }) {
   if (!/^[0-9a-f]{32}$/i.test(id || '')) throw new Error('bad id');
   const { userId } = await session();
   if (dur && pos / dur > 0.9) await jf(`/UserPlayedItems/${id}?userId=${userId}`, 'POST');
-  else await jf(`/UserItems/${id}/UserData?userId=${userId}`, 'POST', { PlaybackPositionTicks: Math.round(pos * 10_000_000) });
+  else await jf(`/UserItems/${id}/UserData?userId=${userId}`, 'POST', {
+    PlaybackPositionTicks: Math.round(pos * 10_000_000), LastPlayedDate: new Date().toISOString(),
+  });
   if (done && /^[0-9a-f]{32}$/i.test(playSession || '')) {
     await jf(`/Videos/ActiveEncodings?deviceId=${DEVICE_ID}&playSessionId=${playSession}`, 'DELETE');
   }
@@ -327,11 +471,12 @@ const byAdded = (a, b) => b.addedAt - a.addedAt;
 const typeOf = { films: 'movie', series: 'show' };
 
 // Recommendations without the AI: a taste profile from the genres of everything watched (weighted by how much
-// of it was seen, favourites count double), then each title not started yet is scored by how well it matches.
+// of it was seen, ratings count even when the title was never started), then each title not started yet is scored
+// by how well it matches.
 // ponytail: genres + rating only; add People/Studios to FIELDS and the profile if the picks feel samey.
 function taste(items) {
   const w = {};
-  for (const i of items) for (const g of i.genres) w[g] = (w[g] || 0) + i.seen * (i.fav ? 2 : 1);
+  for (const i of items) for (const g of i.genres) w[g] = (w[g] || 0) + i.seen * (1 + (i.userRating || 0) / 10) + (i.userRating || 0) / 10;
   const total = Object.values(w).reduce((a, b) => a + b, 0) || 1;
   return (i) => i.genres.reduce((s, g) => s + (w[g] || 0), 0) / total / Math.sqrt(i.genres.length || 1) + (i.score || 6) / 50;
 }
@@ -355,12 +500,8 @@ async function home(view) {
 
   if (!typeOf[view]) {
     const { userId } = await session();
-    const q = `userId=${userId}&Limit=20&Fields=${FIELDS}&EnableImageTypes=Primary,Backdrop,Logo,Thumb`;
-    const [resume, next] = await Promise.all([jf(`/UserItems/Resume?${q}&MediaTypes=Video`), jf(`/Shows/NextUp?${q}`)]);
-    const seen = new Set();
-    const cw = [...resume.Items, ...next.Items]
-      .filter((m) => !seen.has(m.SeriesId || m.Id) && seen.add(m.SeriesId || m.Id))
-      .map((m) => item(m));
+    const cw = (await loadContinueWatching(jf, userId, FIELDS))
+      .map((m) => ({ ...item(m), upNext: m.upNext }));
     if (cw.length) rows.push({ title: 'Reprendre la lecture', style: 'continue', items: cw });
   }
 
@@ -385,7 +526,7 @@ async function home(view) {
   genres.slice(1).forEach((g, k) => rows.push({ ...g, style: k % 3 === 2 ? 'large' : 'poster' }));
 
   // Watched to the end: favourites first, then the best rated.
-  const again = withPoster.filter((i) => i.watched).sort((a, b) => b.fav - a.fav || (b.score || 0) - (a.score || 0));
+  const again = withPoster.filter((i) => i.watched).sort((a, b) => (b.userRating || 0) - (a.userRating || 0) || (b.score || 0) - (a.score || 0));
   if (again.length) rows.push({ title: 'À revoir', style: 'poster', items: again.slice(0, 24) });
 
   const hero = shuffle(pool.filter((i) => i.art && !i.watched)).slice(0, 8);
@@ -448,7 +589,17 @@ async function tmdb(path, params = {}) {
   const q = new URLSearchParams({ language: 'fr-FR', region: 'FR', ...params, ...(!v4 && { api_key: TMDB_KEY }) });
   const hit = tmdbCache.get(path + q);
   if (hit && Date.now() - hit.at < 30 * 60_000) return hit.data;
-  const res = await fetch(`https://api.themoviedb.org/3${path}?${q}`, { headers: v4 ? { Authorization: `Bearer ${TMDB_KEY}` } : {} });
+  let res;
+  try {
+    res = await fetch(`https://api.themoviedb.org/3${path}?${q}`, {
+      headers: v4 ? { Authorization: `Bearer ${TMDB_KEY}` } : {},
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (e) {
+    const code = e.cause?.code || e.cause?.errors?.[0]?.code;
+    throw new Error(e.name === 'TimeoutError' ? 'TMDB ne répond pas dans le délai de 15 secondes.'
+      : `Impossible de joindre TMDB depuis le serveur${/^[A-Z0-9_]+$/.test(code || '') ? ` (${code})` : ''}.`, { cause: e });
+  }
   if (!res.ok) throw new Error(`TMDB ${res.status} sur ${path}`);
   const data = await res.json();
   tmdbCache.set(path + q, { at: Date.now(), data });
@@ -599,42 +750,7 @@ async function browse({ kind, list, genre, page, q }) {
 }
 
 // Découvrir home, streaming-style: a banner, a top 10, then themed rows; each row links to its full grid.
-const GENRE_ROWS = {
-  movie: [['movie', 16], ['movie', 878], ['movie', 35], ['movie', 27], ['movie', 99]],
-  tv: [['tv', 10759], ['tv', 10765], ['tv', 80], ['tv', 16], ['tv', 35]],
-  all: [['movie', 16], ['tv', 10765], ['movie', 27], ['tv', 80], ['movie', 35], ['movie', 99]],
-};
-async function discoverRows(kind, genre) {
-  const names = await genreNames();
-  const g = names.get(Number(genre));
-  const defs = genre
-    ? [['popular', 'Populaires'], ['top', 'Cultes'], ['new', 'Nouveautés'], ['upcoming', 'À venir']].map(([list, t]) => ({ title: `${g} : ${t.toLowerCase()}`, kind, list, genre }))
-    : [
-      { title: 'Top 10 à découvrir cette semaine', kind, list: 'trending', style: 'top10' },
-      ...(kind === 'all'
-        ? [
-          { title: 'Films populaires', kind: 'movie', list: 'popular' }, { title: 'Séries populaires', kind: 'tv', list: 'popular' },
-          { title: 'Nouveaux films', kind: 'movie', list: 'new' }, { title: 'Séries cultes', kind: 'tv', list: 'top' },
-          { title: 'Films cultes', kind: 'movie', list: 'top' }, { title: 'Bientôt disponibles', kind: 'all', list: 'upcoming' },
-        ]
-        : [
-          { title: 'Populaires', kind, list: 'popular' }, { title: 'Nouveautés', kind, list: 'new' },
-          { title: kind === 'movie' ? 'Films cultes' : 'Séries cultes', kind, list: 'top' }, { title: 'À venir', kind, list: 'upcoming' },
-        ]),
-      ...GENRE_ROWS[kind].map(([k, id]) => ({ title: kind === 'all' ? `${names.get(id)} (${k === 'movie' ? 'films' : 'séries'})` : names.get(id), kind: k, list: 'popular', genre: String(id) })),
-    ];
-  const rows = (await Promise.all(defs.map(async (d) => {
-    const { items } = await browse({ kind: d.kind, list: d.list, genre: d.genre || '', page: 1, q: '' }).catch(() => ({ items: [] }));
-    const more = new URLSearchParams({ ...(d.kind !== 'all' && { kind: d.kind }), list: d.list, ...(d.genre && { genre: d.genre }) });
-    return { title: d.title, style: d.style || 'discover', more: `#/decouvrir?${more}`, items: items.slice(0, d.style === 'top10' ? 10 : 20) };
-  }))).filter((r) => r.items.length);
-  // Banner: the first trending titles that have a backdrop, with their logo (textless art, like Disney+).
-  const hero = await Promise.all((rows[0]?.items || []).filter((i) => i.art).slice(0, 6).map(async (i) => {
-    const { art, logo } = await titleArt(i.kind, i.tmdbId);
-    return { ...i, art: art || i.art, logo };
-  }));
-  return { hero, rows };
-}
+const discoverRows = createDiscoverRows({ genreNames, browse, titleArt });
 
 // A TMDB title's logo (French, else English, else any) and best textless backdrop: banner and hover panels.
 async function titleArt(kind, id) {
@@ -745,7 +861,7 @@ const cleanUrl = (u) => (typeof u === 'string' && /^https?:\/\/[^\s]{1,200}$/.te
 
 // Titles are numbered instead of sent with their ids: far fewer tokens, and the list stays the same between
 // questions so the AI server reuses it from its cache.
-const catalog = (items) => items.map((i, n) => `${n}|${i.title}|${i.year ?? ''}|${i.type === 'movie' ? 'film' : 'série'}|${i.genres.slice(0, 3).join(', ')}${i.watched ? '|vu' : ''}`).join('\n');
+const catalog = (items) => items.map((i, n) => `${n}|${i.title}|${i.year ?? ''}|${i.type === 'movie' ? 'film' : 'série'}|${i.genres.slice(0, 3).join(', ')}${i.userRating ? `|note:${i.userRating}` : ''}`).join('\n');
 const pickNumbers = (list, items) => [...new Set(Array.isArray(list) ? list : [])].map((n) => items[Number(n)]).filter(Boolean);
 
 // Nimbus mixes library titles and verified discoveries in the AI's relevance order.
@@ -780,11 +896,13 @@ async function recommend() {
     const watched = [...new Set(played.Items.map((m) => m.SeriesName || m.Name))].slice(0, 30);
     if (!watched.length) throw new Error("Rien de regardé pour l'instant : l'IA n'a rien sur quoi s'appuyer");
     const unseen = items.filter((i) => !i.watched);
+    const rated = items.filter((i) => i.userRating).map((i) => `${i.title} (${i.userRating}/10)`).slice(0, 40);
     const out = await ai(
       'recommend',
       'Tu recommandes des films et des séries à une personne d\'après ce qu\'elle a regardé. Réponds uniquement en JSON.',
       `Regardés récemment, du plus récent au plus ancien : ${watched.join(' ; ')}.\n\n`
-      + `Pas encore vus dans sa médiathèque (numéro|titre|année|type|genres) :\n${catalog(unseen)}\n\n`
+      + (rated.length ? `Titres notés (note sur 10) : ${rated.join(' ; ')}.\n\n` : '')
+      + `Pas encore vus dans sa médiathèque (numéro|titre|année|type|genres${unseen.some((i) => i.userRating) ? ', « note:N » = sa note' : ''}) :\n${catalog(unseen)}\n\n`
       + 'Réponds avec : {"picks":[numéros de 15 titres de cette liste qu\'elle aimerait le plus, du meilleur au moins bon]'
       + (TMDB_KEY ? ',"discover":[20 films ou séries qu\'elle n\'a pas (ni dans la liste, ni déjà regardés), sous la forme {"title":"titre original","year":2020,"type":"film" ou "série"}]' : '')
       + '}',
@@ -875,22 +993,27 @@ createServer(async (req, res) => {
     if (detailId) return send(res, 200, JSON.stringify(await detail(detailId)), 'application/json');
     const ep = url.pathname.match(/^\/api\/episodes\/([0-9a-f]{32})\/([0-9a-f]{32})$/i);
     if (ep) return send(res, 200, JSON.stringify(await episodes(ep[1], ep[2])), 'application/json');
+    if (url.pathname === '/api/feedback') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method === 'GET') return send(res, 200, JSON.stringify(await itemFeedback.get(Object.fromEntries(url.searchParams))), 'application/json');
+      if (req.method === 'POST') {
+        if (req.headers['content-type'] !== 'application/json') return send(res, 415, JSON.stringify({ error: 'JSON attendu.' }), 'application/json');
+        const { action, value, ...identity } = await body(req);
+        return send(res, 200, JSON.stringify(await itemFeedback.update(identity, action, value)), 'application/json');
+      }
+      res.setHeader('Allow', 'GET, POST');
+      return send(res, 405, JSON.stringify({ error: 'Méthode non autorisée.' }), 'application/json');
+    }
     if (url.pathname === '/api/watched' && req.method === 'POST') {
       if (req.headers['content-type'] !== 'application/json') return send(res, 415, 'JSON attendu');
       const { id, kind, tmdbId, watched } = await body(req);
-      const discovery = ['movie', 'tv'].includes(kind) && /^[1-9]\d{0,8}$/.test(String(tmdbId));
-      if (typeof watched !== 'boolean' || (id != null ? !isId(id) : !discovery)) return send(res, 400, JSON.stringify({ error: 'Titre ou statut invalide.' }), 'application/json');
-      const { userId } = await session();
-      // Resolve identities on the server; a discovery may since have arrived in Jellyfin.
-      const target = id ? item(await jf(`/Items/${id}?userId=${userId}`))
-        : (await library()).find((i) => i.tmdb === String(tmdbId) && (i.type === 'movie' ? 'movie' : 'tv') === kind);
-      if (target) await jf(`/UserPlayedItems/${target.key}?userId=${userId}`, watched ? 'POST' : 'DELETE');
-      const externalId = id ? target.tmdb : tmdbId;
-      const externalKind = id ? (target.type === 'movie' ? 'movie' : 'tv') : kind;
-      if (externalId && (!target || watchedTitles.has(userId, externalKind, externalId))) {
-        await watchedTitles.set(userId, externalKind, externalId, watched);
-      }
-      cache.at = 0;
+      await itemFeedback.update({ id, kind, tmdbId }, 'watched', watched);
+      return send(res, 204, '');
+    }
+    if (url.pathname === '/api/rate' && req.method === 'POST') {
+      if (req.headers['content-type'] !== 'application/json') return send(res, 415, 'JSON attendu');
+      const { id, rating } = await body(req);
+      await itemFeedback.update({ id }, 'rating', rating);
       return send(res, 204, '');
     }
     if (url.pathname === '/api/discover/browse') {
@@ -993,14 +1116,41 @@ createServer(async (req, res) => {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
       return send(res, 200, JSON.stringify(q ? await search(q) : []), 'application/json');
     }
+    const subtitleItem = url.pathname.match(/^\/api\/subtitles\/([0-9a-f]{32})$/i)?.[1];
+    if (subtitleItem) {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method === 'GET') {
+        return send(res, 200, JSON.stringify(await externalSubtitles.search(subtitleItem, url.searchParams.get('language') || 'fra')), 'application/json');
+      }
+      if (req.method === 'POST') {
+        if (req.headers['content-type'] !== 'application/json') return send(res, 415, JSON.stringify({ error: 'JSON attendu.' }), 'application/json');
+        const { subtitleId, source } = await body(req);
+        return send(res, 200, JSON.stringify(await externalSubtitles.download(subtitleItem, subtitleId, source)), 'application/json');
+      }
+      res.setHeader('Allow', 'GET, POST');
+      return send(res, 405, JSON.stringify({ error: 'Méthode non autorisée.' }), 'application/json');
+    }
     const playId = url.pathname.match(/^\/api\/play\/([0-9a-f]{32})$/i)?.[1];
     if (playId) {
       const p = url.searchParams;
       const int = (k) => (p.has(k) ? parseInt(p.get(k), 10) : undefined);
       const lang = (k) => (/^[a-z]{2,8}$/.test(p.get(k) || '') ? p.get(k) : undefined);
       const caps = new Set((p.get('caps') || '').split(',').filter((c) => /^[a-z0-9]{2,5}$/.test(c)));
-      const choice = { audio: int('audio'), sub: int('sub'), alang: lang('alang'), slang: lang('slang'), caps };
+      const q = Object.hasOwn(QUALITIES, p.get('q') || '') ? p.get('q') : undefined;
+      const choice = { audio: int('audio'), sub: int('sub'), alang: lang('alang'), slang: lang('slang'), caps, q };
       return send(res, 200, JSON.stringify(await play(playId, choice)), 'application/json');
+    }
+    const voiceId = url.pathname.match(/^\/api\/voice\/([0-9a-f]{32})$/i)?.[1];
+    if (voiceId) {
+      const p = url.searchParams;
+      const source = p.get('source') || '';
+      const audio = p.has('audio') ? Number(p.get('audio')) : null;
+      const from = Number(p.get('from'));
+      if (!/^[0-9a-f]{32}$/i.test(source) || (audio != null && !Number.isInteger(audio)) || !Number.isInteger(from) || from < 0 || from % VOICE_SLICE) {
+        return send(res, 400, 'bad voice request');
+      }
+      res.setHeader('Cache-Control', 'private, max-age=86400'); // a film's sound does not change
+      return send(res, 200, JSON.stringify(await voice(voiceId, source, audio, from)), 'application/json');
     }
     if (url.pathname === '/api/progress' && req.method === 'POST') {
       await progress(await body(req));
@@ -1012,12 +1162,20 @@ createServer(async (req, res) => {
       res.setHeader('Cache-Control', 'no-cache'); // revalidate so a new page shows up without a forced reload
       return send(res, 200, await readFile(new URL('./index.html', import.meta.url)), 'text/html; charset=utf-8');
     }
+    if (url.pathname === '/tv.js') { // remote navigation, loaded by the page in its TV version
+      res.setHeader('Cache-Control', 'no-cache');
+      return send(res, 200, await readFile(new URL('./tv.js', import.meta.url)), 'text/javascript; charset=utf-8');
+    }
+    if (url.pathname === '/card-actions.js') {
+      res.setHeader('Cache-Control', 'no-cache');
+      return send(res, 200, await readFile(new URL('./card-actions.js', import.meta.url)), 'text/javascript; charset=utf-8');
+    }
     send(res, 404, 'not found');
   } catch (e) {
     if (e.name === 'AbortError') return; // viewer seeked or left mid-segment
     console.error(e);
     if (res.headersSent) return res.destroy();
-    send(res, 502, JSON.stringify({ error: e.message }), 'application/json');
+    send(res, e.status || 502, JSON.stringify({ error: e.message }), 'application/json');
   }
 }).listen(PORT, HOST, () => {
   console.log(`Nimbus → http://${HOST}:${PORT}`);

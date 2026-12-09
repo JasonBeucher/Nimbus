@@ -4,3 +4,9 @@ node_modules
 .ai.json
 .watched.json
 .watched.json.tmp
+.feedback.json
+.feedback.json.tmp
+android-tv/.gradle
+android-tv/build
+android-tv/app/build
+android-tv/local.properties
