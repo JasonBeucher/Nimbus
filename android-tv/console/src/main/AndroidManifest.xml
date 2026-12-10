@@ -9,6 +9,18 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" tools:ignore="ScopedStorage" />
 
+    <!-- Game pictures from libretro-thumbnails (GitHub). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- To start Dolphin afresh: a game left in the background makes it ignore the next one. -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+
+    <!-- The games for the home screen's Console tile: apps signed with the same key only. -->
+    <permission
+        android:name="fr.spookiss.nimbus.console.LIBRARY"
+        android:label="Jeux de la Console"
+        android:protectionLevel="signature" />
+
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
@@ -21,6 +33,9 @@
         <package android:name="org.ppsspp.ppssppgold" />
         <package android:name="com.dsemu.drastic" />
         <package android:name="org.dolphinemu.dolphinemu" />
+        <package android:name="come.nanodata.armsx2" />
+        <package android:name="org.azahar_emu.azahar" />
+        <package android:name="io.github.lime3ds.android" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="market" />
@@ -51,10 +66,30 @@
 
         <!-- Hands a game file to emulators that open content:// addresses (PPSSPP, Dolphin), read-only and only for
              the file being played: no androidx FileProvider needed for that. -->
+        <!-- One game straight into its emulator, for the home screen: invisible, in no task, gone at once. -->
+        <activity
+            android:name=".PlayActivity"
+            android:exported="true"
+            android:permission="fr.spookiss.nimbus.console.LIBRARY"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="fr.spookiss.nimbus.console.PLAY" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name=".GameFiles"
             android:authorities="fr.spookiss.nimbus.console.games"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <provider
+            android:name=".Library"
+            android:authorities="fr.spookiss.nimbus.console.library"
+            android:exported="true"
+            android:readPermission="fr.spookiss.nimbus.console.LIBRARY" />
     </application>
 </manifest>

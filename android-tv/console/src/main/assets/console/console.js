@@ -3,7 +3,8 @@
 // this page draws, for each console, a screen in the manner of that console's own menu (the Wii its channels; the
 // consoles that had none, the way their Mini re-editions show their games), under a carousel of consoles.
 // Keys: the cross or stick moves, OK (A) opens or plays, Back (B) steps back to the carousel and then out of the
-// Console, L1/R1 change console from anywhere.
+// Console, L1/R1 change console from anywhere. A game left running in its emulator gets the first tab, En cours
+// (Reprendre, Fermer le jeu); Y closes it from anywhere, and so does OK held on it.
 
 (function start() {
   if (window.Console) return main(window.Console);
@@ -33,15 +34,26 @@ function main(C) {
     psx: { name: 'PlayStation', short: 'PS1', k: ['91, 110, 225', '30, 37, 87'], icon: 'disc' },
     psp: { name: 'PSP', short: 'PSP', k: ['72, 80, 96', '16, 19, 25'], icon: 'hand' },
     gc: { name: 'GameCube', short: 'GC', k: ['112, 86, 199', '42, 29, 92'], icon: 'disc' },
-    wii: { name: 'Wii', short: 'Wii', k: ['59, 188, 240', '18, 74, 110'], icon: 'disc', spread: 180 },
+    wii: { name: 'Wii', short: 'Wii', k: ['59, 188, 240', '18, 74, 110'], icon: 'disc', spread: 180,
+      note: 'La manette fait aussi la Wiimote : un pavé tactile vise l’écran, RT est le bouton B.' },
     pce: { name: 'PC Engine', short: 'PCE', k: ['239, 108, 53', '92, 35, 11'], icon: 'cart' },
     a2600: { name: 'Atari 2600', short: '2600', k: ['196, 87, 44', '61, 26, 12'], icon: 'cart' },
+    // consoles without a screen of their own yet: the Mini's row of boxes
+    dc: { name: 'Dreamcast', short: 'DC', k: ['255, 122, 26', '92, 38, 4'], icon: 'disc' },
+    saturn: { name: 'Saturn', short: 'SAT', k: ['41, 98, 197', '12, 28, 70'], icon: 'disc',
+      note: 'Beetle Saturn demande aussi le BIOS de ta Saturn, dans le dossier system de RetroArch.' },
+    ps2: { name: 'PlayStation 2', short: 'PS2', k: ['36, 54, 140', '8, 12, 40'], icon: 'disc',
+      note: 'Au premier lancement, ARMSX2 demande le BIOS de ta PlayStation 2.' },
+    '3ds': { name: 'Nintendo 3DS', short: '3DS', k: ['0, 173, 181', '0, 58, 66'], icon: 'hand',
+      note: 'Azahar lit les jeux décryptés (.3ds, .cci, .cxi) et les homebrews (.3dsx).' },
+    arcade: { name: 'Arcade', short: 'ARC', k: ['233, 30, 140', '82, 8, 52'], icon: 'cart',
+      note: 'Les jeux d’arcade sont des archives .zip au nom court (sf2.zip), dans la version que FinalBurn Neo attend.' },
   };
-  const EMU = { retroarch: 'RetroArch', ppsspp: 'PPSSPP', drastic: 'DraStic', dolphin: 'Dolphin' };
+  const EMU = { retroarch: 'RetroArch', ppsspp: 'PPSSPP', drastic: 'DraStic', dolphin: 'Dolphin', armsx2: 'ARMSX2', azahar: 'Azahar' };
   const CORES = {
     fceumm: 'FCEUmm', snes9x: 'Snes9x', gambatte: 'Gambatte', mgba: 'mGBA', genesis_plus_gx: 'Genesis Plus GX',
-    mupen64plus_next_gles3: 'Mupen64Plus-Next', swanstation: 'SwanStation', mednafen_pce_fast: 'Beetle PCE Fast',
-    stella2014: 'Stella 2014',
+    mupen64plus_next_gles3: 'Mupen64Plus-Next', pcsx_rearmed: 'PCSX ReARMed', geargrafx: 'Geargrafx', stella: 'Stella',
+    flycast: 'Flycast', mednafen_saturn: 'Beetle Saturn', fbneo: 'FinalBurn Neo',
   };
   const svg = (d, box = '0 0 24 24') => `<svg viewBox="${box}" aria-hidden="true">${d}</svg>`;
   const ICONS = {
@@ -51,6 +63,7 @@ function main(C) {
     sliders: svg('<path d="M3 5h10v2H3zm14 0h4v2h-4zM3 11h4v2H3zm8 0h10v2H11zM3 17h12v2H3zm16 0h2v2h-2z"/><circle cx="15" cy="6" r="2.4"/><circle cx="9" cy="12" r="2.4"/><circle cx="17" cy="18" r="2.4"/>'),
     folder: svg('<path d="M3 5.5A1.5 1.5 0 0 1 4.5 4H10l2 2h7.5A1.5 1.5 0 0 1 21 7.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/>'),
     lock: svg('<path fill-rule="evenodd" d="M7 10V7a5 5 0 0 1 10 0v3h.5A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10Zm2 0h6V7a3 3 0 0 0-6 0Z"/>'),
+    play: svg('<path d="M8 4.5v15a1 1 0 0 0 1.6.8l9.4-7.5a1 1 0 0 0 0-1.6L9.6 3.7A1 1 0 0 0 8 4.5Z"/>'),
   };
   const PAD = '<svg class="pad" viewBox="0 0 200 120" aria-hidden="true"><path fill-rule="evenodd" d="M50 18H150C180 18 197 44 199 78C201 106 182 118 165 109C153 103 145 91 131 89H69C55 91 47 103 35 109C18 118-1 106 1 78C3 44 20 18 50 18ZM45 42v12H33v13h12v12h13V67h12V54H58V42ZM139 42a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM157 58a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z"/></svg>';
 
@@ -85,6 +98,7 @@ function main(C) {
   let ti = -1; // the tab shown
   let view = null; // its screen: {focusable, key(k) -> 'up' to go to the carousel, back() -> handled, relayout()}
   let zone = 'screen'; // where the focus is: the carousel ('nav') or the screen
+  let playing = null; // the game its emulator still holds (left with Home or the Steam button): {path, pkg}
   const focusOf = stored('console.focus', {}); // per tab, the item last focused
   const recent = () => stored('console.recent', []);
   function remember(path) { store('console.recent', [path, ...recent().filter((p) => p !== path)].slice(0, 12)); }
@@ -98,15 +112,28 @@ function main(C) {
     try { emus = JSON.parse(C.emulators()); } catch { emus = {}; }
     body.dataset.state = !lib.access ? 'locked' : lib.games.length ? 'games' : 'empty';
     buildTabs();
+    // whether a game still runs takes a moment to know (the emulators' tasks): the screen first, then that
+    ask('running').then((text) => {
+      const now = JSON.parse(text);
+      if (JSON.stringify(now) === JSON.stringify(playing)) return;
+      playing = now;
+      buildTabs(playing ? 'live' : undefined); // a game newly left running: its tab, to resume or close it
+    }).catch(() => {});
   }
+  const isPlaying = (g) => !!(playing && g && g.path === playing.path);
+  const playingGame = () => playing && lib.games.find((g) => g.path === playing.path);
 
-  // The carousel: the consoles that have games, then the emulators; before that, what is missing.
-  function buildTabs() {
-    // the tab shown, still there; else, with games to play, the one last visited or of the last game played; else
-    // the first, what is missing
-    const was = [tabs[ti]?.key];
+  // The carousel: the game still running, the consoles that have games, then the emulators; before that, what is
+  // missing.
+  function buildTabs(want) {
+    // the tab asked for, or the one shown, still there; else, with games to play, the one last visited or of the last
+    // game played; else the first, what is missing
+    const toLive = want === 'live';
+    const was = [want || tabs[ti]?.key];
     if (lib.games.length) was.push(stored('console.tab', null), lib.games.find((g) => g.path === recent()[0])?.system);
     tabs = [];
+    const live = playingGame();
+    if (live) tabs.push({ key: 'live', name: 'En cours', icon: 'play', game: live });
     if (!lib.access) tabs.push({ key: 'access', name: 'Accès aux jeux', icon: 'lock' });
     else if (!lib.games.length) tabs.push({ key: 'empty', name: 'Ajouter des jeux', icon: 'folder' });
     for (const [sys, s] of Object.entries(SYSTEMS)) {
@@ -117,6 +144,7 @@ function main(C) {
     track.innerHTML = tabs.map((t) => `<span class="tab">${ICONS[t.icon]}<b>${esc(t.name)}</b></span>`).join('');
     const key = was.find((k) => k && tabs.some((t) => t.key === k));
     ti = -1;
+    if (toLive) { setZone('screen'); focusOf.live = 'resume'; }
     openTab(Math.max(0, tabs.findIndex((t) => t.key === key)), true);
   }
 
@@ -125,7 +153,7 @@ function main(C) {
     if (n === ti) return;
     ti = n;
     const tab = tabs[n];
-    store('console.tab', tab.key);
+    if (tab.key !== 'live') store('console.tab', tab.key); // that one comes back on its own, while the game runs
     delete body.dataset.over;
     const skin = SKINS[tab.key] ? tab.key : tab.games ? 'mini' : 'panel';
     body.dataset.skin = skin;
@@ -344,8 +372,13 @@ function main(C) {
     const emu = EMU[e.emulator] || e.emulator || '';
     const line = [emu, e.core && `cœur ${CORES[e.core] || e.core}`, size(g.size)].filter(Boolean).join(' · ');
     if (!e.pkg) return { line, ready: false, act: `Installer ${emu}`, words: `${emu} n’est pas encore installé : OK ouvre sa fiche dans le Play Store.` };
-    const words = e.emulator === 'retroarch' && !usedCores().includes(e.core)
-      ? `Si RetroArch annonce qu’il manque le cœur ${CORES[e.core] || e.core}, télécharge-le dans RetroArch : Mise à jour en ligne → Télécharger des cœurs.` : '';
+    if (isPlaying(g)) {
+      return { line, ready: true, playing: true, act: 'Reprendre',
+        words: 'Le jeu t’attend où tu l’as laissé. Pour le fermer, appuie sur Y ou maintiens A (OK sur une télécommande).' };
+    }
+    const words = [e.emulator === 'retroarch' && !usedCores().includes(e.core)
+      && `Si RetroArch annonce qu’il manque le cœur ${CORES[e.core] || e.core}, télécharge-le dans RetroArch : Mise à jour en ligne → Télécharger des cœurs.`,
+    SYSTEMS[g.system]?.note].filter(Boolean).join(' ');
     return { line, ready: true, act: 'Jouer', words };
   }
   const size = (b) => !(b > 0) ? '' : b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} Go` : b >= 1e6 ? `${Math.round(b / 1e6)} Mo` : `${Math.max(1, Math.round(b / 1e3))} Ko`;
@@ -450,7 +483,7 @@ function main(C) {
       const ch = $('.channel', el);
       ch.innerHTML = `<div class="stage">${banner(g, i)}<div class="words"><h1>${esc(g.name)}</h1>`
         + `<p class="meta">${esc(info.line)}</p>${info.words ? `<p class="note">${esc(info.words)}</p>` : ''}</div></div>`
-        + `<div class="bar">${BAR}<span class="pbtn" data-b="0">Menu Wii</span><span class="pbtn" data-b="1">${info.ready ? 'Démarrer' : 'Installer'}</span></div>`;
+        + `<div class="bar">${BAR}<span class="pbtn" data-b="0">Menu Wii</span><span class="pbtn" data-b="1">${info.playing ? 'Reprendre' : info.ready ? 'Démarrer' : 'Installer'}</span></div>`;
       onBrokenCovers(ch, games, () => { draw(); place(true); });
       const r = $(`.ch[data-i="${i}"]`, el).getBoundingClientRect();
       ch.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
@@ -577,7 +610,7 @@ function main(C) {
     put('meta', (x) => { x.textContent = info.line; });
     put('note', (x) => { x.textContent = info.words; });
     put('act', (x) => { x.textContent = info.act; });
-    put('act1', (x) => { x.textContent = info.ready ? 'Jouer' : 'Installer'; });
+    put('act1', (x) => { x.textContent = info.playing ? 'Reprendre' : info.ready ? 'Jouer' : 'Installer'; });
     put('ptitle', (x) => { x.innerHTML = pixelText(g.name); });
     put('plines', (x) => { x.innerHTML = pixelLines(g.name, +x.dataset.max || 14).map((l) => pixelText(l)).join(''); });
     put('pcount', (x) => { x.innerHTML = pixelText(`${i + 1}/${n}`); });
@@ -825,7 +858,17 @@ function main(C) {
   // What is not a console: the emulators, the access to ask for, the folders to fill.
   SKINS.panel = (el, tab) => {
     let kicker = 'Console', title = '', words = '', extra = '', items = [];
-    if (tab.key === 'access') {
+    if (tab.key === 'live') { // the game left running: resume it or close it
+      const g = tab.game, e = emus[g.system] || {};
+      kicker = `En cours · ${SYSTEMS[g.system]?.name || g.system}`;
+      title = g.name;
+      words = `${EMU[e.emulator] || e.emulator} le garde où tu l’as laissé. Fermer le jeu arrête l’émulateur : la prochaine fois, `
+        + 'le jeu repartira du début (ou de ta dernière sauvegarde). Y le ferme aussi, de n’importe où dans la Console.';
+      items = [
+        { id: 'resume', go: true, name: 'Reprendre', sub: 'Là où tu en étais', act: () => play(g) },
+        { id: 'close', name: 'Fermer le jeu', sub: 'Y', act: () => closeGame() },
+      ];
+    } else if (tab.key === 'access') {
       title = 'La Console doit pouvoir lire tes jeux';
       words = 'Ils sont rangés dans le dossier Console du téléphone : autorise la Console à accéder à tous les fichiers.';
       items = [{ id: 'access', go: true, name: 'Autoriser', act: () => C.askAccess() }];
@@ -866,6 +909,21 @@ function main(C) {
     };
   };
 
+  // Closing the running game stops its emulator: the next start is a fresh one. Its console's screen comes back,
+  // on that game.
+  let closing = false;
+  function closeGame() {
+    if (!playing || closing) return;
+    closing = true;
+    const g = playingGame();
+    ask('close', playing.pkg).then(() => {
+      playing = null;
+      if (g) { focusOf[g.system] = g.path; store('console.focus', focusOf); }
+      buildTabs(tabs[ti]?.key === 'live' ? g?.system : undefined); // from its own tab: the screen of its console
+      toast(g ? `Jeu fermé : ${g.name}` : 'Jeu fermé');
+    }).catch((err) => toast(String(err.message || err))).finally(() => { closing = false; });
+  }
+
   function toast(msg) {
     const t = $('#toast');
     t.textContent = msg;
@@ -875,16 +933,37 @@ function main(C) {
   }
 
   // ---- Keys ----
+  // OK on the running game, in its console's screen: released, what OK does there (resume); held, it closes it.
+  const HOLD = 700;
+  let hold = null; // {timer, done}
+  const onPlaying = () => zone === 'screen' && !!tabs[ti]?.games && !!playing && focusOf[tabs[ti].key] === playing.path;
+  function dropHold() {
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
+    delete body.dataset.hold;
+  }
+  addEventListener('keyup', (e) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || !hold) return;
+    const done = hold.done;
+    dropHold();
+    if (!done && view && view.key('Enter') === 'up') setZone('nav');
+  });
   addEventListener('keydown', (e) => {
     const k = e.key;
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' ', 'Escape'].includes(k)) return;
     e.preventDefault();
     if (k === 'Escape') { window.consoleBack(); return; }
-    if (!view || ((k === 'Enter' || k === ' ') && e.repeat)) return;
+    if (!view || ((k === 'Enter' || k === ' ') && (e.repeat || hold))) return;
+    dropHold();
     if (zone === 'nav') {
       if (k === 'ArrowLeft') openTab(ti - 1);
       else if (k === 'ArrowRight') openTab(ti + 1);
       else if (k !== 'ArrowUp' && view.focusable) setZone('screen');
+      return;
+    }
+    if ((k === 'Enter' || k === ' ') && onPlaying()) {
+      hold = { done: false, timer: setTimeout(() => { hold.done = true; delete body.dataset.hold; closeGame(); }, HOLD) };
+      body.dataset.hold = '';
       return;
     }
     if (view.key(k) === 'up') setZone('nav');
@@ -893,12 +972,14 @@ function main(C) {
 
   // ---- Called by ConsoleActivity ----
   window.consoleBack = () => { // a channel closes, then the carousel takes the focus; from there, Back leaves
+    dropHold();
     if (view?.back?.()) return true;
     if (zone === 'screen') { setZone('nav'); return true; }
     return false;
   };
-  window.consoleShoulder = (d) => openTab(ti + d);
-  window.consoleShown = () => { tick(); load(); }; // back from a game, or files copied meanwhile
+  window.consoleShoulder = (d) => { dropHold(); openTab(ti + d); };
+  window.consoleClose = () => { dropHold(); closeGame(); }; // Y: the running game, from anywhere
+  window.consoleShown = () => { dropHold(); tick(); load(); }; // back from a game, or files copied meanwhile
 
   // ---- Clock ----
   const fmtTime = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });

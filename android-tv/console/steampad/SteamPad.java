@@ -17,8 +17,15 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.system.Os;
 import android.system.OsConstants;
+import android.system.StructPollfd;
 
+import java.io.BufferedReader;
 import java.io.FileDescriptor;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
@@ -30,6 +37,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The Steam Controller (2026 model, through its USB "Puck" receiver) as a standard Android gamepad.
@@ -44,6 +52,11 @@ import java.util.Locale;
  * Xbox key layout (right stick on Z/RZ, triggers on LTRIGGER/RTRIGGER) and RetroArch its Xbox 360 profile.
  * Two buttons differ from a plain gamepad: Steam goes back to the home screen from any app (an injected HOME key,
  * as the shell may inject keys), and "…" (quick access) is the pad's guide button, RetroArch's in-game menu.
+ *
+ * On 127.0.0.1:47808 it takes "pad" or "desktop" (the launcher's control centre): desktop gives the controllers
+ * back their own keyboard and mouse, pad takes them again. It starts in pad mode. It also takes "stop <package>"
+ * from the Console, to force-stop an emulator before a launch (only those, see EMULATORS), and "playing <package>",
+ * whether that emulator still holds a game, so the Console resumes it instead of starting it over.
  *
  * It runs as the adb shell user (app_process), which may open USB devices (MANAGE_USB) and /dev/uhid (group uhid):
  * started by install.sh, to start again after each restart of the phone.
@@ -60,13 +73,17 @@ public final class SteamPad {
     // Controller buttons (TritonButtons in SDL)
     private static final int T_A = 0x1, T_B = 0x2, T_X = 0x4, T_Y = 0x8, T_QAM = 0x10, T_R3 = 0x20, T_VIEW = 0x40, T_R = 0x200,
             T_DOWN = 0x400, T_RIGHT = 0x800, T_LEFT = 0x1000, T_UP = 0x2000, T_MENU = 0x4000, T_L3 = 0x8000,
-            T_STEAM = 0x10000, T_L = 0x80000;
+            T_STEAM = 0x10000, T_L = 0x80000, T_RIGHT_PAD_TOUCH = 0x200000, T_LEFT_PAD_TOUCH = 0x2000000;
 
-    /** scrcpy's gamepad descriptor (app/src/hid/hid_gamepad.c, Apache 2.0): 4 stick axes, 2 triggers, 16 buttons, hat. */
+    /**
+     * scrcpy's gamepad descriptor (app/src/hid/hid_gamepad.c, Apache 2.0): 4 stick axes, 2 triggers, 16 buttons, hat;
+     * plus two axes (Slider, Dial) for the trackpads as an absolute pointer: Android, whose Xbox layout does not
+     * name them, gives them generic axes (AXIS_GENERIC_1 and 2), which Dolphin maps to the Wii Remote's pointer.
+     */
     private static final byte[] DESCRIPTOR = bytes(
             0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0xA1, 0x00,
-            0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x33, 0x09, 0x34,
-            0x15, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00, 0x75, 0x10, 0x95, 0x04, 0x81, 0x02,
+            0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x33, 0x09, 0x34, 0x09, 0x36, 0x09, 0x37,
+            0x15, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00, 0x75, 0x10, 0x95, 0x06, 0x81, 0x02,
             0x05, 0x01, 0x09, 0x32, 0x09, 0x35, 0x15, 0x00, 0x26, 0xFF, 0x7F, 0x75, 0x10, 0x95, 0x02, 0x81, 0x02,
             0x05, 0x09, 0x19, 0x01, 0x29, 0x10, 0x15, 0x00, 0x25, 0x01, 0x95, 0x10, 0x75, 0x01, 0x81, 0x02,
             0x05, 0x01, 0x09, 0x39, 0x15, 0x01, 0x25, 0x08, 0x75, 0x04, 0x95, 0x01, 0x81, 0x42,
@@ -79,6 +96,14 @@ public final class SteamPad {
 
     public static void main(String[] args) throws Exception {
         log("démarrage (uid " + Process.myUid() + ")");
+        Thread control = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                control();
+            }
+        }, "commande");
+        control.setDaemon(true);
+        control.start();
         Object usb = usbService();
         boolean waiting = false;
         while (true) {
@@ -98,38 +123,197 @@ public final class SteamPad {
         }
     }
 
-    /** Opens the puck, serves each controller interface in its own thread, and returns once the puck is gone. */
+    // ---- Mode: "pad" (a real gamepad, the default) or "desktop" (the controller's own keyboard and mouse) ----
+
+    private static final int CONTROL_PORT = 47808;
+    private static final Object MODE = new Object();
+    private static volatile boolean desktop;
+    private static final AtomicInteger PADS = new AtomicInteger();  // controllers replayed as gamepads right now
+    private static volatile int desktopPads;                        // and how many there were when we let go
+
+    /**
+     * One line in, one line out, on 127.0.0.1:47808 (the launcher's control centre): "status", "pad" or "desktop",
+     * answered with the state, "pad <n>" or "desktop <n>" (n: controllers connected).
+     */
+    private static void control() {
+        try (ServerSocket server = new ServerSocket(CONTROL_PORT, 8, InetAddress.getByName("127.0.0.1"))) {
+            while (true) {
+                try (Socket s = server.accept()) {
+                    s.setSoTimeout(2000);
+                    BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                    String cmd = String.valueOf(in.readLine()).trim();
+                    String out;
+                    if (cmd.equals("pad") || cmd.equals("desktop")) {
+                        setMode(cmd.equals("desktop"));
+                        out = state();
+                    } else if (cmd.startsWith("stop ")) {
+                        out = stop(cmd.substring(5).trim());
+                    } else if (cmd.startsWith("playing ")) {
+                        out = playing(cmd.substring(8).trim()) ? "yes" : "no";
+                    } else if (cmd.equals("status")) {
+                        out = state();
+                    } else {
+                        out = "erreur : status, pad, desktop ou stop <émulateur>";
+                    }
+                    OutputStream o = s.getOutputStream();
+                    o.write((out + "\n").getBytes(StandardCharsets.UTF_8));
+                    o.flush();
+                } catch (Throwable t) {
+                    log("commande : " + t);
+                }
+            }
+        } catch (Throwable t) {
+            log("port de commande " + CONTROL_PORT + " indisponible : " + t);
+        }
+    }
+
+    /** Emulators the Console may have stopped before a launch (Dolphin ignores launches while a game lingers). */
+    private static final java.util.Set<String> EMULATORS = new java.util.HashSet<>(Arrays.asList(
+            "org.dolphinemu.dolphinemu", "com.retroarch", "com.retroarch.aarch64", "org.ppsspp.ppsspp",
+            "org.ppsspp.ppssppgold", "com.dsemu.drastic", "come.nanodata.armsx2", "io.github.lime3ds.android",
+            "org.azahar_emu.azahar"));
+
+    /** The activity an emulator shows while a game runs (its own menus are other activities). */
+    private static final java.util.Map<String, String> GAME_ACTIVITY = new java.util.HashMap<>();
+    static {
+        GAME_ACTIVITY.put("org.dolphinemu.dolphinemu", "org.dolphinemu.dolphinemu.activities.EmulationActivity");
+        GAME_ACTIVITY.put("com.retroarch", "com.retroarch.browser.retroactivity.RetroActivityFuture");
+        GAME_ACTIVITY.put("com.retroarch.aarch64", "com.retroarch.browser.retroactivity.RetroActivityFuture");
+        GAME_ACTIVITY.put("org.ppsspp.ppsspp", "org.ppsspp.ppsspp.PpssppActivity");
+        GAME_ACTIVITY.put("org.ppsspp.ppssppgold", "org.ppsspp.ppsspp.PpssppActivity");
+        GAME_ACTIVITY.put("io.github.lime3ds.android", "org.citra.citra_emu.activities.EmulationActivity");
+        GAME_ACTIVITY.put("org.azahar_emu.azahar", "org.citra.citra_emu.activities.EmulationActivity");
+    }
+
+    /**
+     * "playing <package>": whether that emulator still has a task whose top is its game screen (left with Home, a game
+     * waits there; quit through the emulator's menu, it does not), so the Console brings it back instead of relaunching.
+     */
+    private static boolean playing(String pkg) {
+        if (!EMULATORS.contains(pkg)) return false;
+        String game = GAME_ACTIVITY.get(pkg);
+        try {
+            java.lang.Process p = Runtime.getRuntime().exec(new String[]{"am", "stack", "list"});
+            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+            for (String line; (line = r.readLine()) != null; ) {
+                if (!line.contains("taskId=") || !line.contains(": " + pkg + "/")) continue;
+                int top = line.indexOf("topActivity=ComponentInfo{");
+                if (top < 0) continue;
+                String activity = line.substring(top + 26, line.indexOf('}', top));
+                if (game == null || activity.equals(pkg + "/" + game)) return true;
+            }
+            p.waitFor();
+        } catch (Exception e) {
+            log("playing " + pkg + " : " + e);
+        }
+        return false;
+    }
+
+    /** "stop <package>": force-stops an emulator, as the shell may and an app may not. */
+    private static String stop(String pkg) {
+        if (!EMULATORS.contains(pkg)) return "erreur : pas un émulateur connu";
+        try {
+            int rc = Runtime.getRuntime().exec(new String[]{"am", "force-stop", pkg}).waitFor();
+            log("arrêt de " + pkg + (rc == 0 ? "" : " (code " + rc + ")"));
+            return rc == 0 ? "ok" : "erreur " + rc;
+        } catch (Exception e) {
+            return "erreur : " + e;
+        }
+    }
+
+    private static void setMode(boolean toDesktop) throws InterruptedException {
+        if (desktop != toDesktop) {
+            log(toDesktop ? "passage en mode clavier-souris" : "passage en mode manette");
+            synchronized (MODE) {
+                desktop = toDesktop;
+                MODE.notifyAll();
+            }
+        }
+        // let the switch happen, so the answer tells the new state (controllers reappear within a few reports)
+        long until = System.currentTimeMillis() + 1500;
+        while (System.currentTimeMillis() < until && present && (toDesktop ? PADS.get() > 0 : PADS.get() == 0)) {
+            Thread.sleep(50);
+        }
+    }
+
+    private static String state() {
+        return desktop ? "desktop " + (present ? desktopPads : 0) : "pad " + PADS.get();
+    }
+
+    /** Opens the puck and holds or lets go of its controller interfaces as the mode says, until the puck is gone. */
     private static void serve(Object usb, UsbDevice puck) throws Exception {
         UsbDeviceConnection conn = open(usb, puck);
         log("récepteur ouvert : " + puck.getDeviceName());
         present = true;
-        List<Thread> slots = new ArrayList<>();
-        List<UsbInterface> claimed = new ArrayList<>();
-        for (int i = 0; i < puck.getInterfaceCount(); i++) {
-            UsbInterface intf = puck.getInterface(i);
-            if (intf.getId() < 2 || intf.getId() > 5 || intf.getInterfaceClass() != UsbConstants.USB_CLASS_HID) continue;
-            UsbEndpoint in = null;
-            for (int e = 0; e < intf.getEndpointCount(); e++) {
-                UsbEndpoint ep = intf.getEndpoint(e);
-                if (ep.getDirection() == UsbConstants.USB_DIR_IN && ep.getType() == UsbConstants.USB_ENDPOINT_XFER_INT) in = ep;
+        Grab grab = null;
+        long checked = System.currentTimeMillis();
+        try {
+            while (true) {
+                if (!desktop && grab == null) {
+                    grab = new Grab(conn, puck);
+                } else if (desktop && grab != null) {
+                    desktopPads = PADS.get();
+                    grab.release(true);
+                    grab = null;
+                }
+                // the puck is still there? (a read cannot tell a timeout from a pulled receiver)
+                if (System.currentTimeMillis() - checked >= 2000) {
+                    if (findPuck(usb) == null) break;
+                    checked = System.currentTimeMillis();
+                }
+                synchronized (MODE) {
+                    MODE.wait(300);
+                }
             }
-            if (in == null) continue;
-            if (!conn.claimInterface(intf, true)) {
-                log("interface " + intf.getId() + " : impossible de la réserver");
-                continue;
-            }
-            claimed.add(intf);
-            Thread t = new Thread(new Slot(conn, intf.getId(), in), "manette-" + (intf.getId() - 1));
-            t.start();
-            slots.add(t);
+            log("récepteur débranché");
+        } finally {
+            present = false;
+            if (grab != null) grab.release(false);
+            conn.close();
         }
-        // the puck is still there? (a read cannot tell a timeout from a pulled receiver)
-        while (findPuck(usb) != null) Thread.sleep(2000);
-        log("récepteur débranché");
-        present = false;
-        for (Thread t : slots) t.join(3000);
-        for (UsbInterface intf : claimed) conn.releaseInterface(intf);
-        conn.close();
+    }
+
+    /** The puck's controller interfaces (2 to 5, one per paired controller), taken from the kernel's HID driver. */
+    private static final class Grab {
+        private final UsbDeviceConnection conn;
+        private final List<UsbInterface> claimed = new ArrayList<>();
+        private final List<Thread> threads = new ArrayList<>();
+        private final List<Slot> slots = new ArrayList<>();
+        volatile boolean running = true;
+
+        Grab(UsbDeviceConnection conn, UsbDevice puck) {
+            this.conn = conn;
+            for (int i = 0; i < puck.getInterfaceCount(); i++) {
+                UsbInterface intf = puck.getInterface(i);
+                if (intf.getId() < 2 || intf.getId() > 5 || intf.getInterfaceClass() != UsbConstants.USB_CLASS_HID) continue;
+                UsbEndpoint in = null;
+                for (int e = 0; e < intf.getEndpointCount(); e++) {
+                    UsbEndpoint ep = intf.getEndpoint(e);
+                    if (ep.getDirection() == UsbConstants.USB_DIR_IN && ep.getType() == UsbConstants.USB_ENDPOINT_XFER_INT) in = ep;
+                }
+                if (in == null) continue;
+                if (!conn.claimInterface(intf, true)) {
+                    log("interface " + intf.getId() + " : impossible de la réserver");
+                    continue;
+                }
+                claimed.add(intf);
+                Slot slot = new Slot(conn, intf.getId(), in, this);
+                slots.add(slot);
+                Thread t = new Thread(slot, "manette-" + (intf.getId() - 1));
+                t.start();
+                threads.add(t);
+            }
+        }
+
+        /** Stops the gamepads; with lizard, turns the controllers' keyboard and mouse back on first. */
+        void release(boolean lizard) throws InterruptedException {
+            running = false;
+            for (Thread t : threads) t.join(3000);
+            for (Slot slot : slots) {
+                if (lizard && slot.seen) lizard(conn, slot.intf, true); // an empty slot has no controller to answer
+            }
+            for (UsbInterface intf : claimed) conn.releaseInterface(intf); // the kernel's HID driver takes them back
+        }
     }
 
     /** One controller interface of the puck: its reports in, a virtual gamepad out while a controller is paired. */
@@ -137,11 +321,14 @@ public final class SteamPad {
         private final UsbDeviceConnection conn;
         private final int intf;
         private final UsbEndpoint in;
+        private final Grab grab;
+        volatile boolean seen; // a controller reported on this slot
 
-        Slot(UsbDeviceConnection conn, int intf, UsbEndpoint in) {
+        Slot(UsbDeviceConnection conn, int intf, UsbEndpoint in, Grab grab) {
             this.conn = conn;
             this.intf = intf;
             this.in = in;
+            this.grab = grab;
         }
 
         @Override
@@ -150,53 +337,64 @@ public final class SteamPad {
             Pad pad = null;
             long kept = 0;
             try {
-                while (present) {
+                while (present && grab.running) {
                     int n = conn.bulkTransfer(in, r, r.length, 250);
                     if (n <= 0) continue;
                     int id = r[0] & 0xff;
                     if ((id == STATE || id == STATE_BLE || id == STATE_TIMESTAMP) && n >= 18) {
                         if (pad == null) {
                             pad = new Pad(intf - 1);
+                            PADS.incrementAndGet();
+                            seen = true;
                             log("manette " + (intf - 1) + " connectée");
                             kept = 0;
                         }
                         long now = System.currentTimeMillis();
                         if (now - kept >= 3000) { // lizard mode comes back by itself when the host goes quiet
-                            lizardOff();
+                            lizard(conn, intf, false);
                             kept = now;
                         }
-                        pad.state(r);
+                        pad.state(r, n);
                     } else if ((id == WIRELESS || id == WIRELESS_X) && n >= 2 && r[1] == WIRELESS_DISCONNECT && pad != null) {
                         log("manette " + (intf - 1) + " déconnectée");
                         pad.close();
                         pad = null;
+                        PADS.decrementAndGet();
                     }
                 }
             } catch (Throwable t) {
                 log("manette " + (intf - 1) + " : " + t);
             } finally {
-                if (pad != null) pad.close();
+                if (pad != null) {
+                    pad.close();
+                    PADS.decrementAndGet();
+                }
             }
         }
+    }
 
-        /** SET_REPORT (feature 1): ID_SET_SETTINGS_VALUES, SETTING_LIZARD_MODE = LIZARD_MODE_OFF. */
-        private void lizardOff() {
-            byte[] msg = new byte[64];
-            msg[0] = 1;            // report id
-            msg[1] = (byte) 0x87;  // ID_SET_SETTINGS_VALUES
-            msg[2] = 3;            // one ControllerSetting: number (1 byte) + value (2 bytes)
-            msg[3] = 9;            // SETTING_LIZARD_MODE
-            int rc = conn.controlTransfer(0x21, 0x09, 0x0301, intf, msg, msg.length, 500);
-            if (rc != msg.length) log("manette " + (intf - 1) + " : mode bureau toujours actif (" + rc + ")");
-        }
+    /** SET_REPORT (feature 1): ID_SET_SETTINGS_VALUES, SETTING_LIZARD_MODE = on or off. */
+    private static void lizard(UsbDeviceConnection conn, int intf, boolean on) {
+        byte[] msg = new byte[64];
+        msg[0] = 1;            // report id
+        msg[1] = (byte) 0x87;  // ID_SET_SETTINGS_VALUES
+        msg[2] = 3;            // one ControllerSetting: number (1 byte) + value (2 bytes)
+        msg[3] = 9;            // SETTING_LIZARD_MODE
+        msg[4] = (byte) (on ? 1 : 0);
+        int rc = conn.controlTransfer(0x21, 0x09, 0x0301, intf, msg, msg.length, 500);
+        if (rc != msg.length) log("manette " + (intf - 1) + " : mode bureau non " + (on ? "rétabli" : "coupé") + " (" + rc + ")");
     }
 
     /** A virtual gamepad on /dev/uhid: exists while its file is open. */
     private static final class Pad {
         private final FileDescriptor fd;
-        private final byte[] last = new byte[15];
-        private final byte[] next = new byte[15];
-        private final ByteBuffer input = ByteBuffer.allocate(6 + 15).order(ByteOrder.nativeOrder());
+        private static final int SIZE = 19; // 6 axes, 2 triggers, buttons, hat
+        private final byte[] last = new byte[SIZE];
+        private final byte[] next = new byte[SIZE];
+        private final ByteBuffer input = ByteBuffer.allocate(6 + SIZE).order(ByteOrder.nativeOrder());
+        private int pointerX = 32768, pointerY = 32768; // where the finger last was on a trackpad
+        private final Thread drain;
+        private volatile boolean closed;
         private boolean steam;
 
         Pad(int number) throws Exception {
@@ -216,13 +414,21 @@ public final class SteamPad {
             b.put(DESCRIPTOR);
             Os.write(fd, b.array(), 0, b.capacity());
             Arrays.fill(last, (byte) 0xff); // the first state always goes out
-            // the kernel's own messages (start, open, close): read and dropped, so its queue never fills up
-            Thread drain = new Thread(new Runnable() {
+            // the kernel's own messages (start, open, close): read and dropped, so its queue never fills up; with a
+            // timeout, so this thread lets go of the file when the pad closes (a pending read would keep it alive)
+            drain = new Thread(new Runnable() {
                 @Override
                 public void run() {
                     byte[] sink = new byte[4380];
+                    StructPollfd p = new StructPollfd();
+                    p.fd = fd;
+                    p.events = (short) OsConstants.POLLIN;
                     try {
-                        while (Os.read(fd, sink, 0, sink.length) > 0) { /* nothing to answer */ }
+                        while (!closed) {
+                            if (Os.poll(new StructPollfd[]{p}, 300) > 0 && (p.revents & OsConstants.POLLIN) != 0) {
+                                Os.read(fd, sink, 0, sink.length);
+                            }
+                        }
                     } catch (Throwable ignored) {
                     }
                 }
@@ -231,16 +437,29 @@ public final class SteamPad {
             drain.start();
         }
 
-        /** A controller report (TritonMTUNoQuat_t after the report id) as one 15-byte gamepad report. */
-        void state(byte[] r) throws Exception {
+        /** A controller report (TritonMTUNoQuat_t, or the 32-bit-timestamp variant, after the report id) as a gamepad report. */
+        void state(byte[] r, int n) throws Exception {
             int buttons = (r[2] & 0xff) | (r[3] & 0xff) << 8 | (r[4] & 0xff) << 16 | (r[5] & 0xff) << 24;
             int lt = s16(r, 6), rt = s16(r, 8), lx = s16(r, 10), ly = s16(r, 12), rx = s16(r, 14), ry = s16(r, 16);
+            // trackpads: left X/Y then pressure, right X/Y then pressure; report 0x47 has a timestamp before them
+            int pads = (r[0] & 0xff) == STATE_TIMESTAMP ? 20 : 18;
+            if (n >= pads + 10) {
+                if ((buttons & T_RIGHT_PAD_TOUCH) != 0) {
+                    pointerX = axis(s16(r, pads + 6));
+                    pointerY = axis(-s16(r, pads + 8));
+                } else if ((buttons & T_LEFT_PAD_TOUCH) != 0) {
+                    pointerX = axis(s16(r, pads));
+                    pointerY = axis(-s16(r, pads + 2));
+                }
+            }
             put16(next, 0, axis(lx));
             put16(next, 2, axis(-ly)); // the controller counts up as positive, HID counts down
             put16(next, 4, axis(rx));
             put16(next, 6, axis(-ry));
-            put16(next, 8, Math.max(0, lt));
-            put16(next, 10, Math.max(0, rt));
+            put16(next, 8, pointerX);
+            put16(next, 10, pointerY);
+            put16(next, 12, Math.max(0, lt));
+            put16(next, 14, Math.max(0, rt));
             int g = 0;
             if ((buttons & T_A) != 0) g |= G_A;
             if ((buttons & T_B) != 0) g |= G_B;
@@ -256,8 +475,8 @@ public final class SteamPad {
             steam = steamNow;
             if ((buttons & T_L3) != 0) g |= G_THUMBL;
             if ((buttons & T_R3) != 0) g |= G_THUMBR;
-            put16(next, 12, g);
-            next[14] = (byte) hat((buttons & T_UP) != 0, (buttons & T_DOWN) != 0, (buttons & T_LEFT) != 0, (buttons & T_RIGHT) != 0);
+            put16(next, 16, g);
+            next[18] = (byte) hat((buttons & T_UP) != 0, (buttons & T_DOWN) != 0, (buttons & T_LEFT) != 0, (buttons & T_RIGHT) != 0);
             if (Arrays.equals(next, last)) return;
             System.arraycopy(next, 0, last, 0, next.length);
             input.clear();
@@ -268,8 +487,14 @@ public final class SteamPad {
         }
 
         void close() {
+            closed = true;
             try {
-                Os.close(fd); // closing the file removes the gamepad
+                Os.write(fd, new byte[]{1, 0, 0, 0}, 0, 4); // UHID_DESTROY: the gamepad goes away now
+            } catch (Throwable ignored) {
+            }
+            try {
+                drain.join(1000);
+                Os.close(fd);
             } catch (Throwable ignored) {
             }
         }
