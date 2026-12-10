@@ -9,3 +9,5 @@ captures/
 home/dev/
 # Copy of the app's previous logo, kept on disk and in the WTRMAX backup only
 app/ancien-logo/
+# The Console tile's backup picture: Nintendo artwork, kept on the box and in the WTRMAX copy, never on GitHub
+home/src/main/assets/home/fonds/
