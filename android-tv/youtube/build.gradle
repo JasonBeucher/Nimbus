@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'fr.spookiss.nimbus.youtube'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'fr.spookiss.nimbus.youtube'
+        minSdk 26 // adaptive icon only
+        targetSdk 34
+        versionCode 1 // raise it with every new icon, launchers cache them per version
+        versionName '1.0'
+    }
+
+    buildFeatures {
+        buildConfig true // BuildConfig.DEBUG turns WebView debugging on in debug builds
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // addDocumentStartJavaScript: the ad filter must be in place before YouTube's own scripts run.
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

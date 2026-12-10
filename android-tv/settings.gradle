@@ -16,3 +16,4 @@ rootProject.name = 'nimbus-tv'
 include ':app'
 include ':home' // the TV home screen (launcher) for a phone used as a box
 include ':console' // games and emulators for the same box
+include ':youtube' // YouTube's own TV interface, without its ads
