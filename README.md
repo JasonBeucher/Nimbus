@@ -72,10 +72,12 @@ Dans l'accueil, la tuile « Écran du téléphone » le rallume ou l'éteint (OK
 ### Console (jeux rétro) pour la même box
 
 `android-tv/console/` est l'appli « Console » (`fr.spookiss.nimbus.console`) : elle range les jeux du dossier
-`Console/` du téléphone dans la mise en page de l'accueil (image plein écran, rangées givrées : les derniers joués,
-une rangée par console, puis les émulateurs) et lance chaque jeu dans son émulateur. Elle ne contacte rien : une
+`Console/` du téléphone, un écran par console à la manière de son propre menu (la Wii ses chaînes, la PlayStation
+ses cartes mémoire, la PSP son menu en croix, la DS le menu HOME de la 3DS, la GameCube ses mini-disques ; les portables
+leur écran entre la croix et les boutons ; les consoles qui n'avaient pas de menu à la façon de leurs rééditions
+Mini, ou d'après leurs cartouches), avec un carrousel de consoles en haut pour passer de l'une à l'autre, et lance chaque jeu dans son émulateur. Elle ne contacte rien : une
 jaquette est une image locale (`Console/covers/<nom du fichier du jeu>.png`, `.jpg` ou `.webp`, ou une image du même
-nom à côté du jeu), sinon une carte aux couleurs de la console.
+nom à côté du jeu), sinon une image tirée du titre du jeu (un personnage en pixels, aux couleurs de la console).
 
 Un sous-dossier par console, créés au premier lancement avec un `LISEZ-MOI.txt` :
 
@@ -87,16 +89,16 @@ Un sous-dossier par console, créés au premier lancement avec un `LISEZ-MOI.txt
 | `psx`, `pce`, `a2600` | PlayStation, PC Engine, Atari 2600 | RetroArch (SwanStation, Beetle PCE Fast, Stella 2014) |
 | `nds` | Nintendo DS | DraStic |
 | `psp` | PSP | PPSSPP |
-| `gc` | GameCube | Dolphin |
+| `gc`, `wii` | GameCube, Wii | Dolphin |
 
-Les émulateurs viennent du Play Store : dans la rangée « Émulateurs », OK ouvre la fiche, il reste à appuyer sur
+Les émulateurs viennent du Play Store : dans l'onglet « Émulateurs », OK ouvre la fiche, il reste à appuyer sur
 Installer. Les cœurs RetroArch se téléchargent dans RetroArch : Charger un cœur → Télécharger un cœur. RetroArch du
 Play Store n'a aucun accès aux fichiers : la Console lui passe le jeu en `content://` avec un droit de lecture sur son
 dossier (il faut RetroArch 1.22 ou plus récent) ; une version de RetroArch qui lit les fichiers reçoit le chemin.
 Testé avec RetroArch 1.22.2 (NES, Game Boy, Game Boy Color) ; DraStic, PPSSPP et Dolphin ne sont pas encore testés.
 
-Manette : croix ou stick pour se déplacer, A ou Start pour OK, B pour Retour (au début de la première rangée, puis
-on quitte), L1 et R1 pour la rangée précédente ou suivante. Dans RetroArch, les commandes tactiles se cachent dès
+Manette : croix ou stick pour se déplacer, A ou Start pour OK, B pour Retour (une chaîne Wii ouverte se ferme, puis
+le carrousel des consoles prend la main, puis on quitte), L1 et R1 pour la console précédente ou suivante. Dans RetroArch, les commandes tactiles se cachent dès
 qu'une manette est branchée, et le joueur 1 a A sur A et B sur B (au lieu des positions Nintendo), menus compris.
 
 #### Steam Controller (modèle 2026, récepteur « Puck »)

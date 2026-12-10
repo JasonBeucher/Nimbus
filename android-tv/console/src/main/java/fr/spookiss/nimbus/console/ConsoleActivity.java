@@ -80,6 +80,7 @@ public class ConsoleActivity extends Activity {
                 new Sys("psx", "retroarch", "swanstation", "cue", "chd", "pbp", "m3u", "ccd"),
                 new Sys("psp", "ppsspp", null, "iso", "cso", "chd", "pbp"),
                 new Sys("gc", "dolphin", null, "iso", "gcm", "rvz", "ciso", "gcz"),
+                new Sys("wii", "dolphin", null, "wbfs", "iso", "rvz", "wia", "ciso", "gcz"),
                 new Sys("pce", "retroarch", "mednafen_pce_fast", "pce", "cue", "chd", "zip"),
                 new Sys("a2600", "retroarch", "stella2014", "a26", "bin", "zip"),
         }) SYSTEMS.put(s.dir, s);
@@ -306,7 +307,8 @@ public class ConsoleActivity extends Activity {
                 + "gb   Game Boy     gbc   Game Boy Color   gba  Game Boy Advance\n"
                 + "nds  Nintendo DS  md    Mega Drive       sms  Master System\n"
                 + "gg   Game Gear    psx   PlayStation      psp  PSP\n"
-                + "gc   GameCube     pce   PC Engine        a2600  Atari 2600\n\n"
+                + "gc   GameCube     wii   Wii              pce  PC Engine\n"
+                + "a2600  Atari 2600\n\n"
                 + "Jaquettes (facultatives) : covers/<nom du fichier sans extension>.png ou .jpg\n";
         try (FileOutputStream out = new FileOutputStream(note)) {
             out.write(text.getBytes(StandardCharsets.UTF_8));

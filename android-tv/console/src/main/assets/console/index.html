@@ -1,15 +1,17 @@
 <!doctype html>
 <!--
-THESIS: The box's game shelf, in the language of its home screen: the selected game owns the top of the screen,
-its boxes wait on rows below, one row per console, the way a console's own library lays them out. Its look is the
-home screen's (night, frosted glass, Figtree and Bricolage), never a console maker's.
-OWN-WORLD: night #0b1020 washed with the selected console's colours; portrait game boxes (3:4) that grow and
-catch a sheen; a box without a cover is generated from its console's two colours, a fine pixel grid and its title.
-STORY: Open the Console, see what you played last, move along the rows with the stick or the cross, A to play,
-B to go back; an emulator missing is one OK away from its Play Store page.
-FIRST VIEWPORT: title, console and emulator of the selected game top left, its box large at the right; clock pill
-top right; the rows from mid-height, the focused row and the start of the next one.
-FORM: a library of shelves; the background taking the selected console's colours is the one authored moment.
+THESIS: Each console's own home, remade: the Wii its channel menu, the PlayStation its memory cards, the PSP its cross
+menu, the DS the HOME menu of the 3DS, the GameCube its little discs, the handhelds their screen between the cross and the
+buttons; the consoles that had no menu the way their Mini re-editions show their games, or after their cartridges.
+A carousel of consoles at the top goes from one to the next, like the navigation bar of Nimbus.
+OWN-WORLD: per console. The Wii: white with fine lines, channel tiles with a pulsing blue glow and a balloon naming
+the game, empty "Wii" slots, the curved bar with its round buttons and the date, a channel opening full screen with
+Menu Wii / Démarrer. A game without a cover gets a face made from its title (a symmetric pixel sprite on a tint of
+its own), so every game has one.
+STORY: Open the Console on the console last visited, move with the cross or the stick, A opens and plays, B steps
+back to the carousel then out of the Console; L1/R1 change console from anywhere.
+FIRST VIEWPORT: the carousel of consoles at the top, the selected console's own menu below.
+FORM: one screen per console, each in the manner of its maker.
 -->
 <html lang="fr">
 <head>
@@ -18,26 +20,14 @@ FORM: a library of shelves; the background taking the selected console's colours
 <title>Console</title>
 <link rel="stylesheet" href="console.css">
 </head>
-<body data-state="loading">
-<div id="wash" aria-hidden="true"><div class="grid"></div></div>
+<body data-state="loading" data-zone="screen">
+<nav id="consoles" aria-label="Consoles">
+  <kbd class="shoulder l">L1</kbd>
+  <div class="window"><div class="track"></div></div>
+  <kbd class="shoulder r">R1</kbd>
+</nav>
 
-<header class="status">
-  <svg class="pad" viewBox="0 0 200 120" aria-hidden="true"><path d="M50 18H150C180 18 197 44 199 78C201 106 182 118 165 109C153 103 145 91 131 89H69C55 91 47 103 35 109C18 118-1 106 1 78C3 44 20 18 50 18ZM45 42v12H33v13h12v12h13V67h12V54H58V42ZM139 42a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM157 58a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z" fill-rule="evenodd"/></svg>
-  <time id="clock"></time>
-</header>
-
-<main id="stage">
-  <section id="hero" aria-live="polite">
-    <p class="kicker"></p>
-    <h1 class="title"></h1>
-    <p class="meta"></p>
-    <p class="note"></p>
-    <div class="act"><span class="button" id="action"></span></div>
-    <figure class="box" aria-hidden="true"></figure>
-  </section>
-
-  <div id="shelves"><div id="rows"></div></div>
-</main>
+<main id="screen" aria-live="polite"></main>
 
 <div id="toast" role="status"></div>
 <script src="console.js"></script>
