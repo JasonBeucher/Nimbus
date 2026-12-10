@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#0B1020</color>
+    <!-- The night colour from the first frame: no white flash before the page draws. -->
+    <style name="Photos" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/night</item>
+    </style>
+</resources>

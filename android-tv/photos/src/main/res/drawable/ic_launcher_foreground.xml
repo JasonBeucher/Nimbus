@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A fan of six prints, the box's own mark for Photos: rounded cards turned about one point, each a translucent ink
+     over an opaque paper layer, so neighbours mix where they overlap (as watercolour does), even on the night.
+     Inside the 66 dp safe circle (21 to 87). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- paper -->
+    <group android:rotation="-48" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFF7F4EE" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="-29" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFF7F4EE" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="-10" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFF7F4EE" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="9" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFF7F4EE" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="28" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFF7F4EE" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="47" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFF7F4EE" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <!-- inks: coral, amber, sun, mint, sky, violet -->
+    <group android:rotation="-48" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFFF5E6C" android:fillAlpha="0.72" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="-29" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFFFB23C" android:fillAlpha="0.72" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="-10" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FFF9E04B" android:fillAlpha="0.72" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="9" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FF2FD4A2" android:fillAlpha="0.72" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="28" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FF3DA5FF" android:fillAlpha="0.72" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+    <group android:rotation="47" android:pivotX="54" android:pivotY="74">
+        <path android:fillColor="#FF9470FF" android:fillAlpha="0.72" android:pathData="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z" />
+    </group>
+</vector>

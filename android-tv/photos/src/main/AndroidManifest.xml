@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Read-only access to the phone's own photos and videos: nothing here writes, moves or deletes them, and the
+         app has no network permission at all, so nothing leaves the phone either. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- A TV app, still installable on a phone used as a box (no Leanback feature, a touchscreen). -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="Photos"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Photos"
+        android:supportsRtl="false">
+
+        <!-- configChanges: a resolution change, a keyboard or a controller coming and going must not reload the page.
+             The SLIDESHOW action starts straight on a slideshow of the whole library (for the box's idle screen). -->
+        <activity
+            android:name=".PhotosActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="fr.spookiss.nimbus.photos.SLIDESHOW" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

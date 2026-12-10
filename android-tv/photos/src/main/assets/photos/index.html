@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+THESIS: Time is the shelf. The library opens on its months, each laid out like a small print of its own, and
+zooms in: a month, its days, one photo full screen. It refuses the endless flat grid that drowns a remote in
+thousands of thumbnails.
+OWN-WORLD: the box's night #0b1020 lit from behind by the focused photo's own colours (its thumbnail blown up and
+blurred); frosted pills; Figtree for words, Bricolage Grotesque for months and dates; prints with soft corners that
+lift and take a white edge; the logo's six inks only in the logo and the loading mark.
+STORY: open Photos, see this month first, OK opens it, its days follow, OK on a photo, left and right through
+them, OK for the details, Play (or the Diaporama pill) for a slideshow.
+FIRST VIEWPORT: tabs and clock on top, the year, three month prints large, the next row peeking.
+FORM: time zoom (4th of 6), seed dc2f0332; staging from the wall-calendar challenger: a month is a leaf, its name
+set large over the photos it holds.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Photos</title>
+<link rel="stylesheet" href="photos.css">
+</head>
+<body data-view="loading">
+<div id="glow" aria-hidden="true"></div>
+
+<header id="top">
+  <nav id="tabs" aria-label="Photos">
+    <span class="tab" data-tab="months">Photothèque</span>
+    <span class="tab" data-tab="albums">Albums</span>
+    <span class="tab play" data-tab="show"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8Z"/></svg>Diaporama</span>
+  </nav>
+  <time id="clock"></time>
+</header>
+
+<!-- Level 1: the months (by year) or the albums -->
+<main id="shelf"><div id="cards"></div></main>
+
+<!-- Level 2: one month or one album, day by day; only the rows near the screen exist -->
+<section id="set" aria-live="polite"><div id="rows"></div></section>
+
+<!-- Level 3: one photo or video, full screen -->
+<section id="viewer">
+  <div class="stage">
+    <video playsinline preload="auto"></video>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="panel" role="status">
+    <p class="when"></p>
+    <p class="where"></p>
+    <p class="camera"></p>
+  </div>
+  <p class="count"></p>
+  <div class="bar" aria-hidden="true"><span class="time"></span><span class="track"><i></i></span><span class="total"></span></div>
+  <span class="playmark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8Z"/></svg></span>
+</section>
+
+<!-- Slideshow: two layers that cross-fade, each drifting slowly -->
+<section id="show">
+  <div class="slide"></div><div class="slide"></div>
+  <footer class="caption"><p class="date"></p><time class="clock"></time></footer>
+  <span class="state"></span>
+</section>
+
+<!-- Access, empty library, loading -->
+<section id="gate">
+  <svg class="mark" viewBox="20 22 68 60" aria-hidden="true">
+    <defs><path id="print" d="M51.5,34 H56.5 A7,7 0 0 1 63.5,41 V67 A7,7 0 0 1 56.5,74 H51.5 A7,7 0 0 1 44.5,67 V41 A7,7 0 0 1 51.5,34 Z"/></defs>
+    <g fill="#F7F4EE"><use href="#print" transform="rotate(-48 54 74)"/><use href="#print" transform="rotate(-29 54 74)"/><use href="#print" transform="rotate(-10 54 74)"/><use href="#print" transform="rotate(9 54 74)"/><use href="#print" transform="rotate(28 54 74)"/><use href="#print" transform="rotate(47 54 74)"/></g>
+    <g fill-opacity=".72" class="inks"><use href="#print" fill="#FF5E6C" transform="rotate(-48 54 74)"/><use href="#print" fill="#FFB23C" transform="rotate(-29 54 74)"/><use href="#print" fill="#F9E04B" transform="rotate(-10 54 74)"/><use href="#print" fill="#2FD4A2" transform="rotate(9 54 74)"/><use href="#print" fill="#3DA5FF" transform="rotate(28 54 74)"/><use href="#print" fill="#9470FF" transform="rotate(47 54 74)"/></g>
+  </svg>
+  <div class="words">
+    <h1></h1>
+    <p class="text"></p>
+    <p class="hint"></p>
+    <div class="actions"></div>
+  </div>
+</section>
+
+<div id="toast" role="status"></div>
+<script src="photos.js"></script>
+</body>
+</html>
