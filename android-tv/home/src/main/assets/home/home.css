@@ -109,6 +109,8 @@ body[data-zone="shelf"] .mark, body:is([data-sky="offline"], [data-sky="panel"],
 body[data-zone="shelf"] .details, body:is([data-sky="offline"], [data-sky="panel"], [data-sky="pair"], [data-sky="video"]) .details { opacity: 1; transform: none; }
 /* A message shown with the dock still there sits above the dock, not behind it. */
 body:is([data-sky="offline"], [data-sky="panel"], [data-sky="pair"], [data-sky="video"]):not([data-zone="shelf"]) .details { bottom: calc(100vh - var(--dock-top) + 7vh); }
+/* Down in the rows, that message scrolls up with the stage: it fades, or its button peeks in at the top. */
+body[data-zone="all"] .details { opacity: 0; }
 .meta { margin: 0; color: var(--muted); font-weight: 600; font-size: 1.25vw; text-shadow: 0 .1vw .6vw rgba(0, 0, 0, .55); }
 .meta:empty { display: none; }
 .progress { width: 16vw; height: .32vw; margin: .8vw 0 .1vw; border-radius: 1vw; background: rgba(246, 247, 251, .25); overflow: hidden; }
