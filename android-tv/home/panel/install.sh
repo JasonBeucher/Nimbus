@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Builds PanelDaemon and starts it on the phone (over adb), so the phone's panel stays dark while a TV shows it.
+# Builds PanelDaemon, the box service, and starts it on the phone (over adb): the phone's panel stays dark while a
+# TV shows it, Android draws at the TV's own resolution (or the one chosen in the home screen's Control Center),
+# the keyboard is LeanKeyboard's (made for a remote) while a TV is plugged in, and the Control Center can put the box
+# to sleep on a timer.
 # Run it once after each restart of the phone: ./install.sh [adb serial, e.g. 192.168.1.122:5555]
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,5 +22,7 @@ rm -r "$out"
 $ADB $SERIAL shell 'for p in $(pidof nimbus-panel); do kill $p; done; sleep 1;
   CLASSPATH=/data/local/tmp/nimbus-panel.dex setsid nohup app_process / --nice-name=nimbus-panel PanelDaemon \
     > /data/local/tmp/nimbus-panel.log 2>&1 < /dev/null &'
+# The Control Center's "Ne pas déranger" switch: the home screen may change Do Not Disturb (kept across restarts).
+$ADB $SERIAL shell cmd notification allow_dnd fr.spookiss.nimbus.home || true
 sleep 2
 $ADB $SERIAL shell 'pidof nimbus-panel >/dev/null && echo "nimbus-panel lancé" || { echo "échec :"; cat /data/local/tmp/nimbus-panel.log; }'
