@@ -66,9 +66,12 @@ body[data-sky="app"] #sky .art.shown { opacity: .45; }
     linear-gradient(90deg, rgba(8, 10, 18, .84) 0%, rgba(8, 10, 18, .55) 36%, transparent 64%),
     linear-gradient(0deg, rgba(8, 10, 18, .7) 0%, transparent 55%);
 }
-body[data-zone="shelf"] #sky .veil::after, body:is([data-sky="offline"], [data-sky="panel"], [data-sky="pair"], [data-sky="video"]) #sky .veil::after { opacity: 1; }
-/* Scrolled down to every app: the picture recedes behind a soft blur. */
+body[data-zone="shelf"] #sky .veil::after, body:is([data-sky="offline"], [data-sky="pair"], [data-sky="video"]) #sky .veil::after { opacity: 1; }
+/* Scrolled down to every app: the picture recedes behind a soft blur, and what it said (a title, a video's channel,
+   a message) goes with it rather than scrolling up over the rows. */
 body[data-zone="all"] #sky .art.shown { opacity: .55; filter: blur(1.4vw) brightness(.55) saturate(1.2); }
+#shelf { transition: opacity .4s var(--ease); }
+body[data-zone="all"] #shelf { opacity: 0; }
 
 /* ---- Clock and profile, in a frosted pill ---- */
 .status {
@@ -77,7 +80,12 @@ body[data-zone="all"] #sky .art.shown { opacity: .55; filter: blur(1.4vw) bright
   background: var(--frost); -webkit-backdrop-filter: blur(1.6vw) saturate(170%); backdrop-filter: blur(1.6vw) saturate(170%);
   box-shadow: var(--frost-edge);
   font: 600 1.4vw/1 Figtree, sans-serif; font-variant-numeric: tabular-nums;
+  transform-origin: right center;
+  transition: transform .35s var(--ease), background .3s var(--ease), color .3s var(--ease), box-shadow .35s var(--ease), opacity .25s var(--ease);
 }
+/* Up to the profile: the pill is focused like a tile; OK opens the Control Center from it. */
+body[data-top="me"] .status { transform: scale(1.12); background: var(--text); color: #0b1020; box-shadow: 0 1vw 2.2vw -.5vw rgba(0, 0, 0, .6); }
+body[data-top="cc"] .status { opacity: 0; }
 .me {
   width: 2.6vw; height: 2.6vw; border-radius: 50%; display: grid; place-items: center;
   background: linear-gradient(135deg, #b3c6ff, #7f96ee); color: #0b1020; font: 700 1.2vw/1 Figtree, sans-serif;
@@ -91,7 +99,7 @@ body[data-zone="all"] #sky .art.shown { opacity: .55; filter: blur(1.4vw) bright
   position: absolute; left: 4.6vw; top: 8vh; width: 26vw; height: 19vh;
   display: flex; align-items: flex-end; transition: opacity .35s var(--ease), transform .7s var(--ease);
 }
-body[data-zone="shelf"] .mark, body:is([data-sky="offline"], [data-sky="panel"], [data-sky="pair"], [data-sky="video"]) .mark { transform: translateY(var(--mark-drop, 34vh)); }
+body[data-zone="shelf"] .mark, body:is([data-sky="offline"], [data-sky="pair"], [data-sky="video"]) .mark { transform: translateY(var(--mark-drop, 34vh)); }
 .logo { display: block; max-width: 100%; max-height: 100%; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 .3vw .9vw rgba(0, 0, 0, .45)); }
 .logo:not([src]) { display: none; }
 .title {
@@ -106,9 +114,9 @@ body[data-zone="shelf"] .mark, body:is([data-sky="offline"], [data-sky="panel"],
   position: absolute; left: 4.6vw; bottom: 12vh; width: min(44vw, 80vh);
   opacity: 0; transform: translateY(3vh); transition: opacity .45s var(--ease), transform .7s var(--ease);
 }
-body[data-zone="shelf"] .details, body:is([data-sky="offline"], [data-sky="panel"], [data-sky="pair"], [data-sky="video"]) .details { opacity: 1; transform: none; }
+body[data-zone="shelf"] .details, body:is([data-sky="offline"], [data-sky="pair"], [data-sky="video"]) .details { opacity: 1; transform: none; }
 /* A message shown with the dock still there sits above the dock, not behind it. */
-body:is([data-sky="offline"], [data-sky="panel"], [data-sky="pair"], [data-sky="video"]):not([data-zone="shelf"]) .details { bottom: calc(100vh - var(--dock-top) + 7vh); }
+body:is([data-sky="offline"], [data-sky="pair"], [data-sky="video"]):not([data-zone="shelf"]) .details { bottom: calc(100vh - var(--dock-top) + 7vh); }
 /* Down in the rows, that message scrolls up with the stage: it fades, or its button peeks in at the top. */
 body[data-zone="all"] .details { opacity: 0; }
 .meta { margin: 0; color: var(--muted); font-weight: 600; font-size: 1.25vw; text-shadow: 0 .1vw .6vw rgba(0, 0, 0, .55); }
@@ -162,6 +170,10 @@ body[data-sky="video"] .title {
 body[data-sky="app"] .plate { opacity: 1; transform: translateX(-50%); }
 .plate img { width: 100%; height: 100%; object-fit: cover; }
 .plate.icon img { position: absolute; inset: 0; margin: auto; width: auto; height: 58%; object-fit: contain; }
+
+/* The Console: one of the user's games at a time, full screen like a film. Its own picture when it is large enough,
+   else the backup picture (home.js); with neither, its small picture blown up and blurred into a wash of its colours. */
+body[data-sky="game"][data-blur="1"] #sky .art.shown { transform: scale(1.18); filter: blur(2.6vw) saturate(1.25) brightness(.58); }
 
 .chevron {
   position: absolute; left: 50%; top: calc(var(--dock-top) - 4.6vh); width: 2.6vw; transform: translateX(-50%);
@@ -217,9 +229,109 @@ body[data-zone="all"] .tile.on .name { opacity: 1; }
 }
 #all .grid { display: flex; flex-wrap: wrap; gap: var(--row-gap) var(--gap); width: calc(6 * var(--tile-w) + 5 * var(--gap)); }
 
+/* ---- Control Center: glass controls at the top right over the blurred screen, after the Apple TV's (the
+   user's reference): no card, each control its own pane of glass; focus lights a control white. ---- */
+#scrim {
+  position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse 42% 62% at 86% 26%, rgba(4, 6, 12, .32), transparent 72%), rgba(4, 6, 12, .26);
+  -webkit-backdrop-filter: blur(1.6vw) saturate(115%); backdrop-filter: blur(1.6vw) saturate(115%);
+  transition: opacity .45s var(--ease);
+}
+body[data-top="cc"] #scrim { opacity: 1; }
+#cc {
+  --blue: #4b8dff;
+  position: fixed; top: 3.6vh; right: 2.9vw; z-index: 5; width: 30vw;
+  transform-origin: 94% 4%; opacity: 0; transform: scale(.88); visibility: hidden;
+  transition: opacity .25s var(--ease), transform .5s var(--ease), visibility 0s linear .5s;
+}
+body[data-top="cc"] #cc { opacity: 1; transform: none; visibility: visible; transition: opacity .3s var(--ease), transform .6s var(--ease); }
+.cc-head { display: flex; align-items: center; justify-content: space-between; height: 3.1vw; margin-bottom: 1.6vw; padding-left: .5vw; }
+.cc-clock { font: 600 1.85vw/1 Figtree, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 .1vw .8vw rgba(0, 0, 0, .45); }
+.cc-tabs { display: flex; align-items: center; gap: .9vw; }
+.cc-tab { display: grid; place-items: center; height: 2.9vw; padding: 0 .95vw; border-radius: 99vw; background: rgba(8, 10, 18, .62); }
+.cc-tab svg { width: 1.7vw; height: 1.7vw; }
+#cc .me { width: 2.9vw; height: 2.9vw; font-size: 1.3vw; }
+#cc svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#cc svg .fill { fill: currentColor; stroke: none; }
+#cc svg .even { fill-rule: evenodd; }
+
+.cc-grid { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 6.6vw; gap: 1.2vw 1.1vw; }
+.cc-item {
+  position: relative; display: flex; align-items: center; min-width: 0; text-align: left; color: var(--text);
+  /* milky glass: the picture behind shows through as light, hardly as colour */
+  background: linear-gradient(155deg, rgba(255, 255, 255, .3) 0%, rgba(255, 255, 255, .13) 46%, rgba(255, 255, 255, .19) 100%);
+  box-shadow: inset 0 .09vw .04vw rgba(255, 255, 255, .5), inset 0 0 0 .07vw rgba(255, 255, 255, .17), 0 .9vw 2.2vw -.8vw rgba(0, 0, 0, .42);
+  -webkit-backdrop-filter: blur(1.4vw) saturate(70%) brightness(1.05); backdrop-filter: blur(1.4vw) saturate(70%) brightness(1.05);
+  transition: transform .3s var(--ease), background .25s var(--ease), color .25s var(--ease), box-shadow .3s var(--ease), opacity .3s var(--ease);
+}
+.cc-pill { grid-column: span 2; gap: 1.15vw; padding: 0 1.3vw 0 1.55vw; border-radius: 99vw; }
+.cc-pill svg { flex: none; width: 2.55vw; height: 2.55vw; stroke-width: 2.3; }
+.cc-big {
+  grid-column: span 2; grid-row: span 2; border-radius: 2.7vw;
+  flex-direction: column; justify-content: center; align-items: center; gap: 1.5vw; padding-top: .6vw;
+}
+.cc-big svg { width: 5.6vw; height: 5.6vw; stroke-width: 1.55; }
+.cc-big .cc-t { align-items: center; gap: .45vw; text-align: center; }
+.cc-big b { font: 500 1.5vw/1 Figtree, sans-serif; }
+.cc-round { justify-self: center; align-self: center; width: 6.2vw; height: 6.2vw; justify-content: center; border-radius: 50%; }
+.cc-round svg { width: 2.7vw; height: 2.7vw; stroke-width: 2.3; }
+.cc-t { display: flex; flex-direction: column; min-width: 0; font: 600 1.32vw/1.2 Figtree, sans-serif; }
+.cc-t b { font-weight: 600; }
+.cc-t small { font: inherit; font-weight: 500; color: rgba(246, 247, 251, .9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-t small:empty { display: none; }
+/* A timer running: its countdown, large, takes the place of the name. */
+.cc-item[data-act="timer"].active b { font: 600 2vw/1 Figtree, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+/* Switched on (the Wi-Fi connected, Do Not Disturb, a timer running, the phone's screen lit, the controller in
+   gamepad mode): the icon turns blue, the rest of the control stays glass. */
+.cc-item.active svg { color: var(--blue); }
+/* Focused: lit white and lifted, like a tile of the dock. */
+.cc-item.on {
+  z-index: 1; transform: scale(1.06); background: rgba(250, 250, 252, .97); color: #12141c;
+  box-shadow: 0 1.4vw 2.8vw -.8vw rgba(0, 0, 0, .55); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.cc-item.on small { color: rgba(18, 20, 28, .72); }
+.cc-item.on.active svg { color: #2a6be8; }
+/* What needs a service of the box while it is not running. */
+.cc-item.idle:not(.on) { opacity: .45; }
+
+/* A round control's name, under it while it has the focus. */
+.cc-caption {
+  position: absolute; top: calc(100% + 1.1vw); left: 0; margin: 0; transform: translateX(-50%); white-space: nowrap;
+  font: 600 1.02vw/1.3 Figtree, sans-serif; text-shadow: 0 .1vw .7vw rgba(0, 0, 0, .6);
+  opacity: 0; transition: opacity .2s var(--ease);
+}
+.cc-caption.shown { opacity: 1; }
+
+/* ---- An app's options (OK held): a small glass menu over its tile ---- */
+#menu {
+  position: fixed; z-index: 6; left: 0; top: 0; min-width: 17vw; padding: .55vw; border-radius: 1.4vw;
+  background: rgba(32, 36, 54, .64); -webkit-backdrop-filter: blur(2.4vw) saturate(170%); backdrop-filter: blur(2.4vw) saturate(170%);
+  box-shadow: var(--frost-edge), 0 1.6vw 3.4vw -1vw rgba(0, 0, 0, .55);
+  transform-origin: 50% 100%; opacity: 0; transform: scale(.92); visibility: hidden;
+  transition: opacity .2s var(--ease), transform .35s var(--ease), visibility 0s linear .35s;
+}
+#menu.shown { opacity: 1; transform: none; visibility: visible; transition: opacity .2s var(--ease), transform .35s var(--ease); }
+#menu.below { transform-origin: 50% 0; }
+#menu.beside { transform-origin: 100% 0; }
+#menu .head { margin: 0; padding: .45vw 1.05vw .55vw; font: 600 .95vw/1.2 Figtree, sans-serif; color: var(--muted); white-space: nowrap; }
+#menu button {
+  display: flex; align-items: center; gap: .9vw; width: 100%; height: 3.25vw; padding: 0 1.05vw; border-radius: .9vw;
+  font: 600 1.12vw/1 Figtree, sans-serif; text-align: left; white-space: nowrap; transition: background .15s var(--ease), color .15s var(--ease);
+}
+#menu button svg { flex: none; width: 1.45vw; height: 1.45vw; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#menu button.danger { color: #ff9a9a; }
+#menu button.on { background: var(--text); color: #12141c; }
+#menu button.danger.on { color: #c4232d; }
+
+/* Moving a tile (Déplacer): it sways where it stands until OK or Back. */
+@keyframes sway { from { transform: scale(1.16) rotate(-1.6deg); } to { transform: scale(1.16) rotate(1.6deg); } }
+.tile.moving { animation: sway .26s ease-in-out infinite alternate; }
+.tile.moving .face { box-shadow: 0 1.8vw 3vw -.6vw rgba(0, 0, 0, .7); }
+
 /* ---- Messages ---- */
 #toast {
-  position: fixed; left: 50%; bottom: 5vh; z-index: 4; transform: translate(-50%, 2vh); opacity: 0;
+  position: fixed; left: 50%; bottom: 5vh; z-index: 6; transform: translate(-50%, 2vh); opacity: 0;
   padding: .9vw 1.7vw; border-radius: 99vw; font-weight: 700; font-size: 1.15vw;
   background: rgba(18, 22, 36, .86); -webkit-backdrop-filter: blur(1.6vw); backdrop-filter: blur(1.6vw);
   box-shadow: var(--frost-edge), 0 .8vw 1.8vw rgba(0, 0, 0, .45); transition: opacity .35s var(--ease), transform .5s var(--ease);

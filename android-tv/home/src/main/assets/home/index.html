@@ -6,7 +6,11 @@ Its look stays the user's own: no Apple logo, icon or typeface; the tiles are th
 OWN-WORLD: full-bleed, bright artwork; frosted glass for the dock and the clock pill only; Figtree for text,
 Bricolage Grotesque for titles; 5:3 tiles, rounded, that grow and catch a soft sheen when focused.
 STORY: On waking, the TV shows what you were watching. Left/right changes app and the screen with it; up opens
-Nimbus's films full screen; OK opens; down scrolls to every app; Home always comes back here.
+Nimbus's films full screen (the Console's tile turns through the user's games the same way, full screen too);
+OK opens; down
+scrolls to every app; Home always comes back here. Up to the profile
+and OK opens the Control Center, glass controls at the top right over the blurred screen, as on the Apple TV:
+resolution, Wi-Fi, Do Not Disturb, sound, sleep timer, then the controller's mode, the phone's screen, settings, search.
 FIRST VIEWPORT: full-bleed art; title logo top left; clock and avatar in a pill top right; a chevron above the
 dock when there is more to see; the frosted dock across the lower third; the next row's tiles peeking at the bottom.
 FORM: launcher with a content top shelf, structure pinned by the brief; the screen changing with the focus is the
@@ -54,6 +58,30 @@ one authored moment.
   <section id="all" aria-label="Toutes les applis"><div class="grid"></div></section>
 </main>
 
+<!-- The Control Center: up to the profile, OK. Laid out after the Apple TV's (glass controls floating over the
+     blurred screen, top right); its icons are drawn for Nimbus (currentColor, see home.css). -->
+<div id="scrim" aria-hidden="true"></div>
+<aside id="cc" aria-label="Centre de contrôle">
+  <div class="cc-head">
+    <time class="cc-clock"></time>
+    <span class="cc-tabs"><span class="cc-tab" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.8" y="4" width="18.4" height="7" rx="3.5"/><circle class="fill" cx="17.6" cy="7.5" r="2"/><rect x="2.8" y="13" width="18.4" height="7" rx="3.5"/><circle class="fill" cx="6.4" cy="16.5" r="2"/></svg></span><span class="me" aria-hidden="true">N</span></span>
+  </div>
+  <div class="cc-grid">
+    <button class="cc-item cc-big" data-act="res" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.6" y="4" width="18.8" height="12.8" rx="2.2"/><path d="M12 16.8v3.4M8.4 20.2h7.2"/><path d="M6.4 9V7.6h2M17.6 9V7.6h-2M6.4 11.8v1.4h2M17.6 11.8v1.4h-2"/></svg><span class="cc-t"><b>Résolution</b><small></small></span></button>
+    <button class="cc-item cc-pill" data-act="wifi" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 9.3a13.2 13.2 0 0 1 18.4 0"/><path d="M6.1 12.8a8.6 8.6 0 0 1 11.8 0"/><path d="M9.4 16.3a4.2 4.2 0 0 1 5.2 0"/><circle class="fill" cx="12" cy="19.6" r="1.7"/></svg><span class="cc-t"><b>Wi-Fi</b><small></small></span></button>
+    <button class="cc-item cc-pill" data-act="dnd" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M20.2 14.6A8.6 8.6 0 1 1 9.4 3.8a6.8 6.8 0 0 0 10.8 10.8Z"/></svg><span class="cc-t"><b>Ne pas déranger</b></span></button>
+    <button class="cc-item cc-pill" data-act="audio" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3.4 9.1h3.7L12.3 5v14l-5.2-4.1H3.4Z"/><path d="M15.9 9a4.3 4.3 0 0 1 0 6"/><path d="M18.7 6.3a8.1 8.1 0 0 1 0 11.4"/></svg><span class="cc-t"><b>Son</b><small></small></span></button>
+    <button class="cc-item cc-pill" data-act="timer" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 8.8v4.6"/><path d="M9.3 2.4h5.4"/></svg><span class="cc-t"><b>Minuterie</b><small></small></span></button>
+    <button class="cc-item cc-round" data-act="pads" tabindex="-1" aria-label="Manette"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill even" d="M7.4 6.6h9.2a4.9 4.9 0 0 1 4.8 5.9l-1 4.5a2.5 2.5 0 0 1-4.4 1L14.5 16h-5l-1.5 2a2.5 2.5 0 0 1-4.4-1l-1-4.5a4.9 4.9 0 0 1 4.8-5.9Z M7.3 10.3h1.5V8.8h1.6v1.5h1.5v1.6h-1.5v1.5H8.8v-1.5H7.3Z M15.3 10a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0-2.3 0Z M17.1 12.6a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0-2.3 0Z"/></svg></button>
+    <button class="cc-item cc-round" data-act="panel" tabindex="-1" aria-label="Écran du téléphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.8" y="2.6" width="10.4" height="18.8" rx="2.8"/><path d="M10.5 18.1h3"/></svg></button>
+    <button class="cc-item cc-round" data-act="settings" tabindex="-1" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill even" d="M10.14 5.05 L10.69 2.69 L13.31 2.69 L13.86 5.05 L15.60 5.76 L17.66 4.49 L19.51 6.34 L18.24 8.40 L18.95 10.14 L21.31 10.69 L21.31 13.31 L18.95 13.86 L18.24 15.60 L19.51 17.66 L17.66 19.51 L15.60 18.24 L13.86 18.95 L13.31 21.31 L10.69 21.31 L10.14 18.95 L8.40 18.24 L6.34 19.51 L4.49 17.66 L5.76 15.60 L5.05 13.86 L2.69 13.31 L2.69 10.69 L5.05 10.14 L5.76 8.40 L4.49 6.34 L6.34 4.49 L8.40 5.76Z M8.8 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0Z"/></svg></button>
+    <button class="cc-item cc-round" data-act="search" tabindex="-1" aria-label="Rechercher dans Nimbus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.6 15.6 5 5"/></svg></button>
+    <p class="cc-caption" aria-live="polite"></p>
+  </div>
+</aside>
+
+<!-- An app's options: OK held on its tile (home.js fills it). -->
+<div id="menu" role="menu" aria-label="Options"></div>
 <div id="toast" role="status"></div>
 <script src="home.js"></script>
 </body>

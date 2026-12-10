@@ -1,6 +1,7 @@
 package fr.spookiss.nimbus.home;
 
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -11,10 +12,18 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -27,6 +36,7 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -63,7 +73,9 @@ import java.util.concurrent.Executors;
 public class HomeActivity extends Activity {
     private static final String PAGE = "file:///android_asset/home/index.html";
     private static final String NIMBUS = "fr.spookiss.nimbus";
-    private static final String SETTINGS = "#settings"; // the tile that opens Android's settings
+    /** The Console's games, most recently played first (android-tv/console, its LibraryProvider). */
+    private static final Uri GAMES = Uri.parse("content://fr.spookiss.nimbus.console.library/games");
+    private static final int PLAY = 1; // a game started through the Console's PlayActivity
 
     private WebView web;
     private DisplayManager displays;
@@ -74,6 +86,14 @@ public class HomeActivity extends Activity {
         @Override
         public void onReceive(Context c, Intent i) {
             js("window.homeAppsChanged && homeAppsChanged()");
+        }
+    };
+
+    /** The Console found new games or fetched their pictures: the page reads the list again. */
+    private final ContentObserver gamesChanged = new ContentObserver(new Handler(Looper.getMainLooper())) {
+        @Override
+        public void onChange(boolean self) {
+            js("window.homeGamesChanged && homeGamesChanged()");
         }
     };
 
@@ -116,6 +136,10 @@ public class HomeActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(appsChanged, packages, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(appsChanged, packages);
 
+        try {
+            getContentResolver().registerContentObserver(GAMES, false, gamesChanged);
+        } catch (SecurityException e) { /* the Console is missing, or not signed like this app */ }
+
         web.requestFocus();
         web.loadUrl(PAGE);
     }
@@ -138,6 +162,8 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         main.removeCallbacks(repeat); // a stick held while leaving must not keep moving the focus
         heldKey = 0;
+        main.removeCallbacks(longPress);
+        okLong = false;
         web.onPause();
         super.onPause();
     }
@@ -146,9 +172,22 @@ public class HomeActivity extends Activity {
     protected void onDestroy() {
         displays.unregisterDisplayListener(screens);
         unregisterReceiver(appsChanged);
+        getContentResolver().unregisterContentObserver(gamesChanged);
         work.shutdownNow();
         web.destroy();
         super.onDestroy();
+    }
+
+    /** The Console could not start the game asked for: the page says why (and may open the Console). */
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PLAY || result == RESULT_OK) return;
+        String error = data == null || data.getStringExtra("error") == null ? "failed" : data.getStringExtra("error");
+        String detail = data == null ? null
+                : data.getStringExtra("emulator") != null ? data.getStringExtra("emulator") : data.getStringExtra("message");
+        js("window.homePlayFailed && homePlayFailed(" + JSONObject.quote(error) + ","
+                + JSONObject.quote(detail == null ? "" : detail) + ")");
     }
 
     @Override
@@ -160,17 +199,39 @@ public class HomeActivity extends Activity {
             case KeyEvent.KEYCODE_ESCAPE:
                 if (up) js("window.homeBack && homeBack()");
                 return true;
-            case KeyEvent.KEYCODE_MENU: // pin or unpin the app under the focus
-            case KeyEvent.KEYCODE_BUTTON_Y:
-                if (up) js("window.homeMenu && homeMenu()");
+            case KeyEvent.KEYCODE_MENU: // pin or unpin the app under the focus, held: a controller's Y is easily
+            case KeyEvent.KEYCODE_BUTTON_Y: // pressed by mistake, and a tap would drop a tile from the dock
+                if (up) js(e.getEventTime() - e.getDownTime() >= 700
+                        ? "window.homeMenu && homeMenu()" : "window.homeMenuTap && homeMenuTap()");
                 return true;
-            case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_BUTTON_A: // OK acts on release; held, it opens the options of what has the focus
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                    okLong = false; // held as long as Android's own long press, whether or not the key repeats
+                    main.postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
+                } else if (e.getAction() == KeyEvent.ACTION_DOWN && e.isLongPress() && !okLong) {
+                    main.removeCallbacks(longPress); // a remote's held key, flagged by Android itself
+                    longPress.run();
+                } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                    main.removeCallbacks(longPress);
+                    if (!okLong && !e.isCanceled()) press(KeyEvent.KEYCODE_ENTER);
+                    okLong = false;
+                }
+                return true;
             case KeyEvent.KEYCODE_BUTTON_START:
                 return super.dispatchKeyEvent(new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(),
                         KeyEvent.KEYCODE_ENTER, e.getRepeatCount(), e.getMetaState()));
         }
         return super.dispatchKeyEvent(e);
     }
+
+    private boolean okLong = false; // OK was held: its release must not also open
+    private final Runnable longPress = () -> {
+        okLong = true;
+        js("window.homeLongPress && homeLongPress()");
+    };
 
     // A controller's cross and left stick come as motion, not keys: turned into arrow presses, one per push,
     // repeating while held (the same as ConsoleActivity, so both screens feel alike).
@@ -280,29 +341,57 @@ public class HomeActivity extends Activity {
         js("window.homeReply && homeReply(" + id + "," + ok + "," + JSONObject.quote(text) + ")");
     }
 
-    /** An app's TV banner if it has one (16:9), else its icon. */
+    /** One line to a service of the box on this phone, one line back: homeReply(id, ok, line), ok=false if absent. */
+    private void service(int id, int port, String cmd, int waitMs) {
+        work.execute(() -> {
+            try (java.net.Socket s = new java.net.Socket()) {
+                s.connect(new java.net.InetSocketAddress("127.0.0.1", port), 800);
+                s.setSoTimeout(waitMs);
+                s.getOutputStream().write((cmd + "\n").getBytes(StandardCharsets.UTF_8));
+                String line = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)).readLine();
+                reply(id, line != null, line == null ? "pas de réponse" : line.trim());
+            } catch (Exception e) {
+                reply(id, false, "absent");
+            }
+        });
+    }
+
+    /** Where the sound goes: a Bluetooth device first, then headphones, then the TV (HDMI, dock), else the phone. */
+    private static String soundOut(AudioManager audio) {
+        String bluetooth = null;
+        boolean headset = false, tv = false;
+        for (AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            switch (d.getType()) {
+                case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                    bluetooth = String.valueOf(d.getProductName());
+                    break;
+                case AudioDeviceInfo.TYPE_WIRED_HEADSET: case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                    headset = true;
+                    break;
+                case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_DOCK:
+                case AudioDeviceInfo.TYPE_USB_DEVICE: case AudioDeviceInfo.TYPE_USB_ACCESSORY:
+                    tv = true;
+                    break;
+            }
+        }
+        return bluetooth != null ? "bt:" + bluetooth : headset ? "headset" : tv ? "tv" : "phone";
+    }
+
+    /**
+     * An app's logo, never its name: its two-layer icon made into a full tile in its own colours, else its plain icon
+     * (the page sets it on its colour). TV banners are left aside: most spell the app's name out.
+     */
     private JSONObject artwork(String pkg) throws Exception {
         PackageManager pm = getPackageManager();
-        Drawable d;
-        boolean banner = false;
-        if (SETTINGS.equals(pkg)) {
-            d = pm.resolveActivity(new Intent(Settings.ACTION_SETTINGS), 0).loadIcon(pm);
-        } else {
-            ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
-            d = pm.getApplicationBanner(ai);
-            if (d == null) {
-                Intent tv = pm.getLeanbackLaunchIntentForPackage(pkg);
-                if (tv != null) d = pm.getActivityBanner(tv);
-            }
-            banner = d != null;
-            if (d == null) d = pm.getApplicationIcon(ai);
-        }
-        if (!banner && Build.VERSION.SDK_INT >= 26 && d instanceof android.graphics.drawable.AdaptiveIconDrawable) {
+        Drawable d = pm.getApplicationIcon(pm.getApplicationInfo(pkg, 0));
+        if (Build.VERSION.SDK_INT >= 26 && d instanceof android.graphics.drawable.AdaptiveIconDrawable) {
             return poster((android.graphics.drawable.AdaptiveIconDrawable) d);
         }
         int w = d.getIntrinsicWidth() > 0 ? d.getIntrinsicWidth() : 432;
         int h = d.getIntrinsicHeight() > 0 ? d.getIntrinsicHeight() : 432;
-        float scale = Math.min(1f, (banner ? 640f : 256f) / Math.max(w, h)); // sharp on a 1440p tile, no heavier
+        float scale = Math.min(1f, 256f / Math.max(w, h)); // sharp on a 1440p tile, no heavier
         Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)),
                 Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
@@ -312,12 +401,12 @@ public class HomeActivity extends Activity {
         b.compress(Bitmap.CompressFormat.PNG, 100, png);
         b.recycle();
         return new JSONObject()
-                .put("kind", banner ? "banner" : "icon")
+                .put("kind", "icon")
                 .put("src", "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP));
     }
 
     /**
-     * A full tile (5:3) from an app's two-layer icon, for apps with no TV banner: the background layer covers the
+     * A full tile (5:3) from an app's two-layer icon: the background layer covers the
      * whole tile and the foreground's safe zone sits in the middle, unmasked, so the tile is the app's own colours
      * edge to edge rather than a small round icon on a card.
      */
@@ -373,7 +462,7 @@ public class HomeActivity extends Activity {
             return new JSONArray(found).toString();
         }
 
-        /** The artwork of an app, answered later: homeReply(id, ok, '{"kind":"banner"|"icon","src":"data:…"}'). */
+        /** The artwork of an app, answered later: homeReply(id, ok, '{"kind":"tile"|"icon","src":"data:…"}'). */
         @JavascriptInterface
         public void art(int id, String pkg) {
             work.execute(() -> {
@@ -501,24 +590,126 @@ public class HomeActivity extends Activity {
         }
 
         /**
-         * The panel service (panel/PanelDaemon.java, started over adb), on 127.0.0.1:47807: "off", "on" or
-         * "status", answered later: homeReply(id, ok, "off tv" | "on notv" …), or ok=false when it is not running.
+         * What the Control Center shows: {wifi: "on"|"idle"|"off", dnd, dndAllowed, sound: "tv"|"headset"|"phone"|
+         * "bt:<name>", volume: 0-100, muted}. The Wi-Fi network's name comes from the box service (panel "wifi").
+         */
+        @JavascriptInterface
+        public String controls() throws JSONException {
+            JSONObject o = new JSONObject();
+            WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            ConnectivityManager net = getSystemService(ConnectivityManager.class);
+            NetworkCapabilities caps = net.getNetworkCapabilities(net.getActiveNetwork());
+            o.put("wifi", !wifi.isWifiEnabled() ? "off"
+                    : caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "on" : "idle");
+            NotificationManager notes = getSystemService(NotificationManager.class);
+            o.put("dnd", notes.getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL);
+            o.put("dndAllowed", notes.isNotificationPolicyAccessGranted());
+            AudioManager audio = getSystemService(AudioManager.class);
+            o.put("sound", soundOut(audio));
+            int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            o.put("volume", max > 0 ? Math.round(100f * audio.getStreamVolume(AudioManager.STREAM_MUSIC) / max) : 0);
+            o.put("muted", audio.isStreamMute(AudioManager.STREAM_MUSIC));
+            return o.toString();
+        }
+
+        /**
+         * The Console's games: [{path, title, system, system_name, cover, capture, played, added}], cover and capture
+         * being content:// pictures (or absent) the page shows as they are. Asking also makes the Console fetch the
+         * missing pictures; homeGamesChanged() follows once they are in. [] without the Console.
+         */
+        @JavascriptInterface
+        public String games() throws JSONException {
+            JSONArray list = new JSONArray();
+            try (Cursor c = getContentResolver().query(GAMES, null, null, null, null)) {
+                while (c != null && c.moveToNext()) {
+                    JSONObject g = new JSONObject();
+                    for (String col : new String[]{"path", "title", "system", "system_name", "cover", "capture"}) {
+                        int i = c.getColumnIndex(col);
+                        if (i >= 0 && !c.isNull(i)) g.put(col, c.getString(i));
+                    }
+                    for (String col : new String[]{"played", "added"}) {
+                        int i = c.getColumnIndex(col);
+                        if (i >= 0) g.put(col, c.getLong(i));
+                    }
+                    list.put(g);
+                }
+            } catch (SecurityException | IllegalArgumentException e) { /* no Console, or not ours */ }
+            return list.toString();
+        }
+
+        /**
+         * Starts one of the Console's games straight in its emulator (the Console's PlayActivity, which needs the
+         * LIBRARY permission), for a result: a failure comes back through onActivityResult.
+         */
+        @JavascriptInterface
+        public void play(String path) {
+            if (path == null || path.isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(new Intent("fr.spookiss.nimbus.console.PLAY")
+                            .setClassName("fr.spookiss.nimbus.console", "fr.spookiss.nimbus.console.PlayActivity")
+                            .putExtra("path", path), PLAY);
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    js("window.homePlayFailed && homePlayFailed('failed', '')");
+                }
+            });
+        }
+
+        /** Do Not Disturb on (priority only) or off: "on", "off", or "denied" until install.sh has allowed it. */
+        @JavascriptInterface
+        public String dnd(boolean on) {
+            NotificationManager notes = getSystemService(NotificationManager.class);
+            if (!notes.isNotificationPolicyAccessGranted()) return "denied";
+            notes.setInterruptionFilter(on ? NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                    : NotificationManager.INTERRUPTION_FILTER_ALL);
+            return on ? "on" : "off";
+        }
+
+        /** Opens one of Android's own screens: settings, wifi, bluetooth (controllers), volume or dnd (its access). */
+        @JavascriptInterface
+        public void system(String what) {
+            Intent i;
+            switch (String.valueOf(what)) {
+                case "settings": i = new Intent(Settings.ACTION_SETTINGS); break;
+                case "wifi": i = new Intent(Settings.ACTION_WIFI_SETTINGS); break;
+                case "bluetooth": i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS); break;
+                case "volume": i = new Intent(Build.VERSION.SDK_INT >= 29
+                        ? Settings.Panel.ACTION_VOLUME : Settings.ACTION_SOUND_SETTINGS); break;
+                case "dnd": i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS); break;
+                default: return;
+            }
+            runOnUiThread(() -> {
+                try {
+                    startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (ActivityNotFoundException e) {
+                    js("window.homeOpenFailed && homeOpenFailed(" + JSONObject.quote("#" + what) + ")");
+                }
+            });
+        }
+
+        /**
+         * The box service (panel/PanelDaemon.java, started over adb), on 127.0.0.1:47807: "off", "on", "status",
+         * "sleep", "timer <minutes>", "res <auto|2160|1440|1080>" or "wifi", answered later: homeReply(id, ok,
+         * "off tv 0 auto 1440 1440" | "on notv 1795 1080 1080 0" | the network's name …), or ok=false when it is not
+         * running. A change of resolution takes Android a moment: its answer is waited for longer.
          */
         @JavascriptInterface
         public void panel(int id, String cmd) {
-            if (!"off".equals(cmd) && !"on".equals(cmd) && !"status".equals(cmd)) return;
-            work.execute(() -> {
-                try (java.net.Socket s = new java.net.Socket()) {
-                    s.connect(new java.net.InetSocketAddress("127.0.0.1", 47807), 800);
-                    s.setSoTimeout(1500);
-                    s.getOutputStream().write((cmd + "\n").getBytes(StandardCharsets.UTF_8));
-                    String line = new java.io.BufferedReader(
-                            new java.io.InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)).readLine();
-                    reply(id, line != null, line == null ? "pas de réponse" : line.trim());
-                } catch (Exception e) {
-                    reply(id, false, "absent");
-                }
-            });
+            if (cmd == null || !cmd.matches(
+                    "off|on|status|sleep|wifi|timer [0-9]{1,3}|res (auto|2160|1440|1080)|stop [A-Za-z][A-Za-z0-9_.]*")) return;
+            service(id, 47807, cmd, cmd.startsWith("res ") ? 6000 : 1500);
+        }
+
+        /**
+         * The controller service (console/steampad, started over adb), on 127.0.0.1:47808: "status", "pad" (gamepad
+         * mode) or "desktop" (the controller's own keyboard and mouse), answered once the switch is done (up to about
+         * 1.5 s, while the controller reappears): homeReply(id, ok, "pad 1" | "desktop 1" …), or ok=false when it is
+         * not running.
+         */
+        @JavascriptInterface
+        public void pad(int id, String cmd) {
+            if (cmd == null || !cmd.matches("status|pad|desktop")) return;
+            service(id, 47808, cmd, 4000);
         }
 
         /** Opens an app, by its TV entry when it has one. */
@@ -526,12 +717,8 @@ public class HomeActivity extends Activity {
         public void open(String pkg) {
             runOnUiThread(() -> {
                 PackageManager pm = getPackageManager();
-                Intent i;
-                if (SETTINGS.equals(pkg)) i = new Intent(Settings.ACTION_SETTINGS);
-                else {
-                    i = pm.getLeanbackLaunchIntentForPackage(pkg);
-                    if (i == null) i = pm.getLaunchIntentForPackage(pkg);
-                }
+                Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+                if (i == null) i = pm.getLaunchIntentForPackage(pkg);
                 if (i == null) {
                     js("window.homeOpenFailed && homeOpenFailed(" + JSONObject.quote(pkg) + ")");
                     return;
@@ -544,10 +731,33 @@ public class HomeActivity extends Activity {
             });
         }
 
-        /** Opens Nimbus on a film or series page (#/titre/…) or straight into playback (#/lecture/…). */
+        /** Android's page of an app (storage, permissions, force stop). */
+        @JavascriptInterface
+        public void appInfo(String pkg) {
+            if (pkg == null || !pkg.matches("[A-Za-z][A-Za-z0-9_.]*")) return;
+            runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        }
+
+        /** Asks Android to uninstall an app: Android shows its own confirmation first. */
+        @JavascriptInterface
+        public void uninstall(String pkg) {
+            if (pkg == null || !pkg.matches("[A-Za-z][A-Za-z0-9_.]*") || pkg.equals(getPackageName())) return;
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        }
+
+        /** Closes an app as far as an app may (its background processes), when the box service cannot stop it. */
+        @JavascriptInterface
+        public void close(String pkg) {
+            if (pkg == null || pkg.equals(getPackageName())) return;
+            getSystemService(android.app.ActivityManager.class).killBackgroundProcesses(pkg);
+        }
+
+        /** Opens Nimbus on a film or series page (#/titre/…), straight into playback (#/lecture/…), or its search. */
         @JavascriptInterface
         public void nimbus(String route) {
-            if (route == null || !route.matches("#/(titre|lecture)/[0-9a-f]{32}")) return;
+            if (route == null || !route.matches("#/(titre|lecture)/[0-9a-f]{32}|#/recherche")) return;
             runOnUiThread(() -> {
                 try {
                     startActivity(new Intent(Intent.ACTION_MAIN)

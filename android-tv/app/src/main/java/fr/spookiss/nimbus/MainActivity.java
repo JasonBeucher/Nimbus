@@ -158,13 +158,14 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * The page a launcher asked for, from the "open" extra: a film or series (#/titre/…) or its playback
-     * (#/lecture/…). The TV home screen of a phone box opens Nimbus this way from its films at the top.
+     * The page a launcher asked for, from the "open" extra: a film or series (#/titre/…), its playback
+     * (#/lecture/…), or the search (#/recherche). The TV home screen of a phone box opens Nimbus this way from its
+     * films at the top and from its Control Center.
      * adb shell am start -n fr.spookiss.nimbus/.MainActivity --es open '#/titre/<id>'
      */
     private static String route(Intent intent) {
         String r = intent == null ? null : intent.getStringExtra("open");
-        return r != null && r.matches("#/(titre|lecture)/[0-9a-f]{32}") ? r : "";
+        return r != null && r.matches("#/(titre|lecture)/[0-9a-f]{32}|#/recherche") ? r : "";
     }
 
     @Override
