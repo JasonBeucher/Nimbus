@@ -3,7 +3,8 @@
 # TV shows it, Android draws at the TV's own resolution (or the one chosen in the home screen's Control Center),
 # the keyboard is LeanKeyboard's (made for a remote) while a TV is plugged in, and the Control Center can put the box
 # to sleep on a timer.
-# Run it once after each restart of the phone: ./install.sh [adb serial, e.g. 192.168.1.122:5555]
+# Run it after a change of PanelDaemon.java or boot.sh: ./install.sh [adb serial, e.g. 192.168.1.122:5555]
+# After a restart of the phone, the home screen starts the services again by itself (BoxStarter.java, boot.sh).
 set -euo pipefail
 cd "$(dirname "$0")"
 ADB=${ADB:-$HOME/Android/Sdk/platform-tools/adb}
@@ -16,6 +17,10 @@ out=$(mktemp -d)
 "$D8" --min-api 24 --output "$out" "$out"/*.class
 $ADB $SERIAL push "$out/classes.dex" /data/local/tmp/nimbus-panel.dex >/dev/null
 rm -r "$out"
+# What the home screen runs after a restart, and its right to turn wireless debugging on for that (kept by Android).
+$ADB $SERIAL push boot.sh /data/local/tmp/nimbus-boot.sh >/dev/null
+$ADB $SERIAL shell pm grant fr.spookiss.nimbus.home android.permission.WRITE_SECURE_SETTINGS \
+    || echo "accueil pas encore installé : relancer ce script après l'avoir installé"
 
 # One copy only: stop the old one (by process name: "pkill -f" would also match this very shell command), then
 # start detached so it outlives this adb session.

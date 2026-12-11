@@ -142,6 +142,7 @@ public class HomeActivity extends Activity {
 
         web.requestFocus();
         web.loadUrl(PAGE);
+        BoxStarter.ensure(this); // the box's services, after a restart of the phone
     }
 
     @Override
@@ -156,6 +157,7 @@ public class HomeActivity extends Activity {
         super.onResume();
         web.onResume();
         js("window.homeShown && homeShown()"); // back from an app: what to resume may have changed
+        BoxStarter.ensure(this); // and a service of the box may have stopped meanwhile
     }
 
     @Override

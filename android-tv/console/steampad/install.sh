@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds SteamPad and starts it on the phone (over adb): the Steam Controller (2026, through its Puck receiver)
 # then shows up as a real gamepad instead of a keyboard and a mouse.
-# Run it once after each restart of the phone: ./install.sh [adb serial, e.g. 192.168.1.122:5555]
+# Run it after a change of SteamPad.java: ./install.sh [adb serial, e.g. 192.168.1.122:5555]
+# After a restart of the phone, the home screen starts it again by itself (home/panel/boot.sh).
 set -euo pipefail
 cd "$(dirname "$0")"
 ADB=${ADB:-$HOME/Android/Sdk/platform-tools/adb}

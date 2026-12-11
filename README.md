@@ -110,14 +110,23 @@ arrive et que le son part vers elle, un volume HDMI à 0 (écran jamais vu, ou m
 9 sur 15, sans panneau de volume par-dessus l'image ; un autre volume, choisi par l'utilisateur, reste tel quel. Il
 met aussi la box en veille à la fin de la minuterie,
 puis retire l'écran de verrouillage au réveil quand Smart Lock garde déjà le téléphone déverrouillé (sinon Android demande le mot de passe comme d'habitude), et donne le nom du
-réseau Wi-Fi. Il tourne avec les droits du débogage (adb), donc il faut le relancer après chaque redémarrage du
-téléphone, téléphone joignable en adb ; le même script autorise l'accueil à gérer « Ne pas déranger » :
+réseau Wi-Fi. Il tourne avec les droits du débogage (adb), qu'aucune appli n'a : on l'installe depuis l'ordinateur,
+téléphone joignable en adb, et le même script autorise l'accueil à gérer « Ne pas déranger » :
 
 ```bash
 android-tv/home/panel/install.sh 192.168.1.122:5555
 ```
 
 Les commandes qui en dépendent s'affichent en grisé quand il ne tourne pas.
+
+Après un redémarrage du téléphone, l'accueil relance seul ce service et celui de la manette Steam
+(`BoxStarter.java`) : il parle adb au téléphone lui-même, comme un ordinateur, et lance `panel/boot.sh`
+(`/data/local/tmp/nimbus-boot.sh`). Il allume pour cela le débogage sans fil (permission donnée par `install.sh`),
+s'y connecte, remet adb sur le port 5555 (l'ordinateur retrouve le téléphone comme avant), puis lance les services ;
+il le refait dès qu'un service s'est arrêté, à chaque retour sur l'accueil. La première fois, Android demande
+d'autoriser l'accueil comme un ordinateur : cocher « Toujours autoriser ». Il faut que le téléphone soit en Wi-Fi sur
+un réseau déjà autorisé pour le débogage sans fil. Son journal :
+`adb shell run-as fr.spookiss.nimbus.home cat files/box-starter.log`.
 
 ### YouTube TV (l'interface TV de YouTube, sans pubs) pour la même box
 
@@ -216,8 +225,8 @@ Le bouton Steam ramène à l'accueil depuis n'importe quelle appli ; le bouton �
 Les pavés tactiles sont aussi deux axes de la manette (le doigt donne la position, le droit d'abord) : dans Dolphin,
 ils déplacent le pointeur de la Wiimote (A, B sur RT, 1 et 2 sur X et Y, −/+ sur Vue et Menu, Home sur « … »,
 Nunchuk sur le stick gauche, LB et LT).
-Comme le service qui éteint l'écran, il tourne avec les droits du débogage : à relancer après chaque redémarrage du
-téléphone, téléphone joignable en adb.
+Comme le service qui éteint l'écran, il tourne avec les droits du débogage : on l'installe depuis l'ordinateur,
+téléphone joignable en adb, et l'accueil le relance seul après un redémarrage.
 
 ```bash
 android-tv/console/steampad/install.sh 192.168.1.122:5555
