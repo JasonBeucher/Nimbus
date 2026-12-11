@@ -359,7 +359,17 @@ public class ConsoleActivity extends Activity {
         return null;
     }
 
-    /** Every game of Console/ ({system, name, file, path, cover, size, added}); empty without access. */
+    /** The game's screenshot in Console/captures/ (fetched by Artwork, or put there by hand), or null. */
+    private static String capture(File root, File game) {
+        String base = game.getName().replaceAll("\\.[^.]+$", "");
+        for (String ext : new String[]{"png", "jpg", "jpeg", "webp"}) {
+            File c = new File(new File(root, "captures"), base + "." + ext);
+            if (c.isFile()) return Uri.fromFile(c).toString();
+        }
+        return null;
+    }
+
+    /** Every game of Console/ ({system, name, file, path, cover, capture, size, added}); empty without access. */
     static JSONArray games() throws JSONException {
         File root = GameFiles.root();
         JSONArray games = new JSONArray();
@@ -417,6 +427,7 @@ public class ConsoleActivity extends Activity {
                     .put("file", f.getName())
                     .put("path", f.getAbsolutePath())
                     .put("cover", cover(root, f))
+                    .put("capture", capture(root, f))
                     .put("size", f.length())
                     .put("added", f.lastModified()));
         }
@@ -515,11 +526,12 @@ public class ConsoleActivity extends Activity {
             }
         }
         c.startActivity(launch(c, sys, game, pkg));
-        running.edit().putString("game", path).putString("pkg", pkg).apply();
+        running.edit().putString("game", path).putString("pkg", pkg).putLong("started", System.currentTimeMillis()).apply();
     }
 
     /**
-     * The game started from here (or from the home screen) that its emulator still holds, as {path, pkg}, or null.
+     * The game started from here (or from the home screen) that its emulator still holds, as {path, pkg, started (ms
+     * since 1970, "0" if unknown)}, or null.
      * Asks nimbus-steampad, which sees the emulators' tasks: without it, nothing counts as running.
      */
     static String[] running(Context c) {
@@ -528,7 +540,7 @@ public class ConsoleActivity extends Activity {
         if (path == null || pkg == null) return null;
         String answer = steampad("playing " + pkg);
         if ("no".equals(answer)) prefs.edit().clear().apply(); // quit through the emulator's own menu
-        return "yes".equals(answer) ? new String[]{path, pkg} : null;
+        return "yes".equals(answer) ? new String[]{path, pkg, String.valueOf(prefs.getLong("started", 0))} : null;
     }
 
     /** Ends the running game for good: its emulator is stopped, so the next start is a fresh one. */
@@ -668,14 +680,15 @@ public class ConsoleActivity extends Activity {
             });
         }
 
-        /** The game its emulator still holds, answered with consoleReply(id, true, {path, pkg} or null). */
+        /** The game its emulator still holds, answered with consoleReply(id, true, {path, pkg, started} or null). */
         @JavascriptInterface
         public void running(int id) {
             new Thread(() -> {
                 String[] game = ConsoleActivity.running(ConsoleActivity.this);
                 try {
                     reply(id, true, game == null ? "null"
-                            : new JSONObject().put("path", game[0]).put("pkg", game[1]).toString());
+                            : new JSONObject().put("path", game[0]).put("pkg", game[1])
+                                    .put("started", Long.parseLong(game[2])).toString());
                 } catch (JSONException e) {
                     reply(id, true, "null");
                 }

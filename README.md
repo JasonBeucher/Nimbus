@@ -191,8 +191,10 @@ Play Store n'a aucun accès aux fichiers : la Console lui passe le jeu en `conte
 dossier (il faut RetroArch 1.22 ou plus récent) ; une version de RetroArch qui lit les fichiers reçoit le chemin.
 Relancer le jeu qui tourne encore dans son émulateur (quitté par le bouton Steam) le reprend où il en était, depuis
 la Console comme depuis l'accueil ; un autre jeu redémarre l'émulateur. Dans la Console, ce jeu a le premier onglet du
-carrousel, « En cours », ouvert d'office : Reprendre, ou Fermer le jeu, qui arrête son émulateur par nimbus-steampad
-ou, à défaut, nimbus-panel (`stop <paquet>` sur 47807). Y le ferme aussi de n'importe où, comme A maintenu sur le jeu
+carrousel, « En cours », ouvert d'office : sa capture d'écran sur toute la largeur (en pixels nets pour les consoles
+8 et 16 bits ; à défaut sa jaquette floutée), sa jaquette, l'émulateur et l'heure de lancement, et deux boutons :
+Reprendre, ou Fermer le jeu, qui arrête son émulateur par nimbus-steampad ou, à défaut, nimbus-panel (`stop <paquet>`
+sur 47807). Y le ferme aussi de n'importe où, comme A maintenu sur le jeu
 dans l'écran de sa console (OK sur une télécommande). Avec le Steam Controller, Retour n'arrive jamais à Dolphin (« Long press Back to exit emulation ») :
 aucun bouton n'envoie la touche Retour d'Android (B est `BUTTON_B`, que Dolphin prend pour le B du jeu, Vue est
 `BUTTON_SELECT`), d'où ce bouton Fermer. Testé avec RetroArch 1.22.2 (NES, Game Boy,

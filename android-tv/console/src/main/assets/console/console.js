@@ -858,17 +858,7 @@ function main(C) {
   // What is not a console: the emulators, the access to ask for, the folders to fill.
   SKINS.panel = (el, tab) => {
     let kicker = 'Console', title = '', words = '', extra = '', items = [];
-    if (tab.key === 'live') { // the game left running: resume it or close it
-      const g = tab.game, e = emus[g.system] || {};
-      kicker = `En cours · ${SYSTEMS[g.system]?.name || g.system}`;
-      title = g.name;
-      words = `${EMU[e.emulator] || e.emulator} le garde où tu l’as laissé. Fermer le jeu arrête l’émulateur : la prochaine fois, `
-        + 'le jeu repartira du début (ou de ta dernière sauvegarde). Y le ferme aussi, de n’importe où dans la Console.';
-      items = [
-        { id: 'resume', go: true, name: 'Reprendre', sub: 'Là où tu en étais', act: () => play(g) },
-        { id: 'close', name: 'Fermer le jeu', sub: 'Y', act: () => closeGame() },
-      ];
-    } else if (tab.key === 'access') {
+    if (tab.key === 'access') {
       title = 'La Console doit pouvoir lire tes jeux';
       words = 'Ils sont rangés dans le dossier Console du téléphone : autorise la Console à accéder à tous les fichiers.';
       items = [{ id: 'access', go: true, name: 'Autoriser', act: () => C.askAccess() }];
@@ -904,6 +894,60 @@ function main(C) {
         if (k === 'ArrowUp') { if (i === 0) return 'up'; i--; place(); }
         else if (k === 'ArrowDown' && i < items.length - 1) { i++; place(); }
         else if (k === 'Enter' || k === ' ') items[i]?.act();
+        return undefined;
+      },
+    };
+  };
+
+  // The game left running (Home, the Steam button): its own screenshot across the screen, its box, and the two
+  // things to do with it, Reprendre and Fermer le jeu; Left/Right between them, OK does it, Y closes from anywhere.
+  const PAUSE = svg('<path d="M7 4.5h3.4v15H7zM13.6 4.5H17v15h-3.4z"/>');
+  const fmtStart = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  function since(ms) {
+    if (!(ms > 0)) return '';
+    const min = Math.round((Date.now() - ms) / 60000);
+    if (min < 1) return 'lancé à l’instant';
+    if (min < 60) return `lancé il y a ${min} min`;
+    return `lancé à ${fmtStart.format(new Date(ms))}`;
+  }
+  SKINS.live = (el, tab) => {
+    const g = tab.game, e = emus[g.system] || {}, sys = SYSTEMS[g.system] || { name: g.system };
+    const emu = EMU[e.emulator] || e.emulator || 'l’émulateur';
+    let btn = focusOf.live === 'close' ? 1 : 0;
+    function backdrop() { // its screenshot; else its cover, blurred; else its made face
+      const a = artOf(g);
+      if (g.capture) return `<img class="shot" alt="" src="${esc(g.capture)}">`;
+      if (g.cover) return `<img class="shot haze" alt="" src="${esc(g.cover)}">`;
+      return `<span class="shot made" style="--g1:${a.c1};--g2:${a.c2};--ga:${a.angle}deg">${a.svg}</span>`;
+    }
+    function draw() {
+      el.innerHTML = `<div class="live">${backdrop()}<span class="veil"></span>`
+        + `<div class="card"><div class="cover">${box(g, 0)}</div><div class="words">`
+        + `<p class="kicker">${PAUSE}<span>En pause · ${esc(sys.name)}</span></p><h1>${esc(g.name)}</h1>`
+        + `<p class="meta">${esc([emu, since(playing?.started)].filter(Boolean).join(' · '))}</p>`
+        + `<div class="acts"><span class="act" data-b="0">${TRI}Reprendre</span><span class="act" data-b="1"><kbd>Y</kbd>Fermer le jeu</span></div>`
+        + `<p class="note">Fermer arrête ${esc(emu)} : la prochaine fois, le jeu repartira du début, ou de ta dernière sauvegarde.</p>`
+        + '</div></div></div>';
+      const shot = $('img.shot', el);
+      if (shot) {
+        // a small screenshot (8 and 16-bit consoles) keeps its pixels square instead of going soft
+        shot.addEventListener('load', () => shot.classList.toggle('px', !shot.classList.contains('haze') && shot.naturalWidth <= 400), { once: true });
+        shot.addEventListener('error', () => { if (g.capture) g.capture = null; else g.cover = null; draw(); }, { once: true });
+      }
+      onBrokenCovers(el, [g], draw);
+      place();
+    }
+    function place() {
+      el.querySelectorAll('.live .act').forEach((x) => x.classList.toggle('on', +x.dataset.b === btn));
+      focus(tab, btn ? 'close' : 'resume');
+    }
+    draw();
+    return {
+      focusable: true,
+      key(k) {
+        if (k === 'ArrowUp') return 'up';
+        if (k === 'ArrowLeft' || k === 'ArrowRight') { btn = k === 'ArrowLeft' ? 0 : 1; place(); }
+        else if (k === 'Enter' || k === ' ') { if (btn) closeGame(); else play(g); }
         return undefined;
       },
     };

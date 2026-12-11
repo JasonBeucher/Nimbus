@@ -701,6 +701,52 @@ body[data-zone="nav"] .vcs .cart.on { transform: none; box-shadow: 0 0 0 .15vw r
 .panel .item.go.on { background: var(--text); color: var(--bg); }
 body[data-zone="nav"] .panel .item.on { background: rgba(30, 34, 52, .6); color: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); transform: none; }
 
+/* ================= The game left running: its screenshot, its box, Reprendre / Fermer le jeu ================= */
+.live { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+.live .shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 72% 38%; animation: live-drift 40s var(--ease) both; }
+.live .shot.px { image-rendering: pixelated; }
+.live .shot.haze { inset: -8%; width: 116%; height: 116%; filter: blur(2.6vw) saturate(1.35) brightness(.8); animation: none; }
+.live .shot.made { display: flex; align-items: center; justify-content: flex-end; padding-right: 9vw; background: linear-gradient(var(--ga), var(--g1), var(--g2)); }
+.live .shot.made svg { height: 64vh; width: auto; opacity: .32; }
+@keyframes live-drift { from { transform: scale(1.1); } to { transform: scale(1.01); } }
+/* night on the left for the words, a band at the top for the carousel, the screenshot clear on the right */
+.live .veil {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(11, 16, 32, .78) 0, rgba(11, 16, 32, 0) 24vh),
+    linear-gradient(0deg, rgba(11, 16, 32, .88) 0, rgba(11, 16, 32, 0) 46vh),
+    linear-gradient(90deg, rgba(11, 16, 32, .95) 0, rgba(11, 16, 32, .8) 34vw, rgba(11, 16, 32, .18) 72vw, rgba(11, 16, 32, 0));
+}
+.live .card { position: absolute; left: 7vw; bottom: 11vh; display: flex; align-items: flex-end; gap: 3vw; }
+.live .cover {
+  position: relative; flex: none; height: 46vh; aspect-ratio: 3 / 4; border-radius: .9vw; overflow: hidden;
+  box-shadow: 0 2.6vh 5vh rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08);
+}
+.live .words { width: 46vw; }
+.live .kicker {
+  display: flex; align-items: center; gap: .6vw; margin: 0; color: var(--muted);
+  font: 700 .95vw/1 Figtree, sans-serif; letter-spacing: .14em; text-transform: uppercase;
+}
+.live .kicker svg { width: 1.05vw; height: 1.05vw; fill: currentColor; animation: live-breathe 2.6s ease-in-out infinite; }
+@keyframes live-breathe { 50% { opacity: .3; } }
+.live h1 {
+  margin: 1.6vh 0 0; font: 800 4.6vw/1.02 "Bricolage Grotesque", Figtree, sans-serif; letter-spacing: -.02em;
+  text-wrap: balance; text-shadow: 0 .5vh 2.4vh rgba(0, 0, 0, .45);
+}
+.live .meta { margin: 1.4vh 0 0; color: var(--muted); font-weight: 600; font-size: 1.2vw; }
+.live .acts { display: flex; gap: 1.2vw; margin-top: 4.4vh; }
+.live .act {
+  display: inline-flex; align-items: center; gap: .7vw; height: 6.6vh; padding: 0 2.1vw; border-radius: 999px;
+  background: rgba(246, 247, 251, .12); box-shadow: inset 0 0 0 1px rgba(246, 247, 251, .24); font: 700 1.25vw/1 Figtree, sans-serif;
+  transition: transform .3s var(--ease), background-color .25s, color .25s, box-shadow .25s;
+}
+.live .act svg { width: 1.15vw; height: 1.15vw; fill: currentColor; }
+.live .act kbd { display: inline-grid; place-items: center; width: 2.7vh; height: 2.7vh; border-radius: 50%; background: rgba(246, 247, 251, .2); font: 800 .8vw/1 Figtree, sans-serif; }
+body[data-zone="screen"] .live .act.on { background: var(--text); color: var(--bg); box-shadow: 0 1.2vh 2.6vh rgba(0, 0, 0, .42); transform: scale(1.06); }
+body[data-zone="screen"] .live .act.on kbd { background: rgba(11, 16, 32, .14); }
+.live .note { margin: 2.4vh 0 0; max-width: 40vw; color: var(--muted); font-size: .95vw; }
+@media (prefers-reduced-motion: reduce) { .live .shot, .live .kicker svg { animation: none; } }
+
 /* ---- A short message, low in the middle ---- */
 #toast {
   position: fixed; z-index: 20; left: 50%; bottom: 6vh; transform: translate(-50%, 2vh); opacity: 0; pointer-events: none;
