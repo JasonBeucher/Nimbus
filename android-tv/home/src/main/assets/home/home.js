@@ -363,11 +363,13 @@ function main(H) {
       : `joué le ${new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(ms)}`;
   }
 
-  // The picture a game shows full screen: its own when it is large enough for the TV (a screen grab is 256×240, a box
-  // cover portrait), else the backup picture shipped with the home screen (fonds/console.jpg: Mario Kart: Double
-  // Dash!!'s Luigi Circuit artwork cropped to 16:9, kept out of git as Nintendo's artwork); with neither, its own
-  // small picture, blurred into a wash of its colours.
+  // What a game shows full screen: its screen grab behind (as it is when large enough for the TV; else as big crisp
+  // pixels for the consoles drawn in pixels, a wash of its colours for the 3D ones, whose 512-pixel grabs cannot stay
+  // sharp across a TV), and its box on the right. A game with no picture at all gets the backup picture shipped with
+  // the home screen (fonds/console.jpg: Mario Kart: Double Dash!!'s Luigi Circuit artwork cropped to 16:9, kept out
+  // of git as Nintendo's artwork).
   const BACKUP = 'fonds/console.jpg';
+  const PIXEL_SYSTEMS = new Set(['nes', 'snes', 'gb', 'gbc', 'gba', 'md', 'sms', 'gg', 'pce', 'a2600']);
   const sizes = new Map(); // picture → Promise<{w, h}>, 0×0 when it does not load
   function sizeOf(src) {
     if (!sizes.has(src)) sizes.set(src, new Promise((done) => {
@@ -380,9 +382,33 @@ function main(H) {
   }
   const fitsScreen = ({ w, h }) => w >= 1280 && w / h >= 1.3; // sharp enough on the TV, and landscape
   async function gameArt(g) {
-    for (const src of [g.capture, g.cover]) if (src && fitsScreen(await sizeOf(src))) return { src };
-    if ((await sizeOf(BACKUP)).w) return { src: BACKUP };
-    return { src: g.capture || g.cover, blur: true };
+    const cover = g.cover && (await sizeOf(g.cover));
+    const box = cover && cover.w && cover.h > cover.w ? g.cover : ''; // a box cover stands taller than wide
+    const grab = g.capture && (await sizeOf(g.capture));
+    if (grab && grab.w) {
+      if (fitsScreen(grab)) return { src: g.capture, box };
+      return PIXEL_SYSTEMS.has(g.system) ? { src: g.capture, pixel: true, box } : { src: g.capture, blur: true, box };
+    }
+    if (box) return { src: g.cover, blur: true, box }; // no grab: the box's own colours behind it
+    if (cover && cover.w && fitsScreen(cover)) return { src: g.cover };
+    return { src: BACKUP };
+  }
+  // The box swaps with a short fade, not a jump, as the games turn.
+  let boxSrc = '';
+  function showBox(src) {
+    const box = $('.box');
+    if (src === boxSrc) { if (!showBox.t) box.classList.toggle('has', !!src); return; }
+    boxSrc = src;
+    box.classList.remove('has');
+    clearTimeout(showBox.t);
+    showBox.t = 0;
+    if (!src) return;
+    showBox.t = setTimeout(() => {
+      showBox.t = 0;
+      if (boxSrc !== src) return;
+      box.style.backgroundImage = `url("${src}")`;
+      box.classList.add('has');
+    }, box.style.backgroundImage ? 220 : 0);
   }
 
   async function paintGame(g) {
@@ -401,7 +427,9 @@ function main(H) {
     const art = await gameArt(g);
     if (me !== paintSeq) return; // the focus moved on meanwhile
     body.dataset.blur = art.blur ? '1' : '';
+    body.dataset.pixel = art.pixel ? '1' : '';
     sky(art.src);
+    showBox(art.box || '');
   }
 
   // ---- OwnTube: the videos recommended to the user's account, one at a time full screen, once paired ----

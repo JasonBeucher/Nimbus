@@ -49,8 +49,10 @@ ouvre les options de l'appli sous le focus : Déplacer (← → puis OK), Retire
 montrent que le logo de chaque appli, sur ses couleurs ; celles de Nimbus (le « n ») et de la Console (la manette sur
 un dégradé rose, rouge et orange) sont dessinées par l'accueil. La tuile Console fait défiler en plein écran les jeux
 qui ont une image, lus dans la bibliothèque de la Console (l'accueil a sa permission
-`fr.spookiss.nimbus.console.LIBRARY`, réservée aux applis signées comme elle) : l'image du jeu si elle est assez grande
-pour la TV, sinon l'image de secours `assets/home/fonds/console.jpg` (hors de git), sinon la petite image floutée.
+`fr.spookiss.nimbus.console.LIBRARY`, réservée aux applis signées comme elle) : la capture du jeu en fond (telle quelle si
+elle est assez grande pour la TV ; sinon en gros pixels nets pour les consoles en pixels, NES à Game Boy Advance, et
+floutée en halo de ses couleurs pour les consoles 3D) et sa jaquette debout à droite, comme une boîte en rayon ; un
+jeu sans aucune image prend l'image de secours `assets/home/fonds/console.jpg` (hors de git).
 ▲ puis « Jouer » lance le jeu directement dans son émulateur (`fr.spookiss.nimbus.console.PLAY`, l'activité
 PlayActivity de la Console) ; s'il manque l'émulateur ou l'accès aux fichiers, la Console s'ouvre pour régler ça. Les icônes Android à deux calques deviennent des tuiles pleines. Les films viennent de `/api/home` de `https://nimbus.spookiss.fr`
 (autre adresse : `-PnimbusServer=…`). Ses polices (Figtree, Bricolage Grotesque, licence OFL) sont incluses dans

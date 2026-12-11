@@ -171,9 +171,23 @@ body[data-sky="app"] .plate { opacity: 1; transform: translateX(-50%); }
 .plate img { width: 100%; height: 100%; object-fit: cover; }
 .plate.icon img { position: absolute; inset: 0; margin: auto; width: auto; height: 58%; object-fit: contain; }
 
-/* The Console: one of the user's games at a time, full screen like a film. Its own picture when it is large enough,
-   else the backup picture (home.js); with neither, its small picture blown up and blurred into a wash of its colours. */
-body[data-sky="game"][data-blur="1"] #sky .art.shown { transform: scale(1.18); filter: blur(2.6vw) saturate(1.25) brightness(.58); }
+/* The Console: one of the user's games at a time, full screen like a film. Its screen grab fills the screen: big
+   crisp pixels for the consoles drawn in pixels, a soft wash of its colours for the 3D ones (a 512-pixel grab cannot
+   stay sharp across a TV). Its box stands on the right, as on a shop shelf, near its own resolution. A game with no
+   picture at all gets the backup picture (home.js). */
+body[data-sky="game"][data-pixel="1"] #sky .art { image-rendering: pixelated; object-position: 50% 42%; }
+body[data-sky="game"][data-blur="1"] #sky .art.shown { transform: scale(1.1); filter: blur(1.1vw) saturate(1.3) brightness(.7); }
+.box {
+  position: absolute; right: 7.5vw; top: 12vh; height: 52vh; aspect-ratio: 5 / 7; margin: 0;
+  border-radius: .6vw; background: var(--bg) center / cover no-repeat;
+  box-shadow: 0 2.8vw 5vw -1.2vw rgba(0, 0, 0, .72), 0 .4vw 1.2vw rgba(0, 0, 0, .3), var(--frost-edge);
+  opacity: 0; transform: translateY(2vh) scale(.97); transition: opacity .5s var(--ease), transform .9s var(--ease);
+}
+.box::after { /* the light on its plastic sleeve */
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(118deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .04) 34%, transparent 52%);
+}
+body[data-sky="game"] .box.has { opacity: 1; transform: none; }
 
 .chevron {
   position: absolute; left: 50%; top: calc(var(--dock-top) - 4.6vh); width: 2.6vw; transform: translateX(-50%);
